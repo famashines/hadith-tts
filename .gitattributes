@@ -1,0 +1,7 @@
+* text=auto
+*.onnx binary
+*.pt binary
+*.wav binary
+*.m4a binary
+*.png binary
+*.woff2 binary

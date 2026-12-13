@@ -1,0 +1,312 @@
+file	reason
+ch_02_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_02_arabic_tts_dataset_150.wav	front end: no vowel
+ch_02_arabic_tts_dataset_190.wav	front end: two vowel marks
+ch_02_arabic_tts_dataset_197.wav	front end: tanwin inside a word
+ch_02_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_02_arabic_tts_dataset_263.wav	front end: no vowel
+ch_02_arabic_tts_dataset_271.wav	front end: no vowel
+ch_02_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_02_arabic_tts_dataset_358.wav	front end: tanwin inside a word
+ch_02_arabic_tts_dataset_385.wav	front end: two vowel marks
+ch_02_arabic_tts_dataset_4.wav	LibriVox announcement, start
+ch_04_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_04_arabic_tts_dataset_106.wav	front end: no vowel
+ch_04_arabic_tts_dataset_123.wav	front end: tanwin inside a word, mark on alef
+ch_04_arabic_tts_dataset_125.wav	front end: no vowel
+ch_04_arabic_tts_dataset_134.wav	front end: two vowel marks
+ch_04_arabic_tts_dataset_138.wav	front end: no vowel
+ch_04_arabic_tts_dataset_148.wav	front end: no vowel
+ch_04_arabic_tts_dataset_164.wav	front end: no vowel
+ch_04_arabic_tts_dataset_172.wav	front end: no vowel
+ch_04_arabic_tts_dataset_175.wav	front end: two vowel marks
+ch_04_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_04_arabic_tts_dataset_20.wav	front end: no vowel
+ch_04_arabic_tts_dataset_204.wav	front end: no vowel
+ch_04_arabic_tts_dataset_206.wav	front end: no vowel
+ch_04_arabic_tts_dataset_211.wav	front end: no vowel
+ch_04_arabic_tts_dataset_218.wav	front end: no vowel
+ch_04_arabic_tts_dataset_224.wav	front end: alef after a letter with no vowel
+ch_04_arabic_tts_dataset_226.wav	front end: alef after a letter with no vowel
+ch_04_arabic_tts_dataset_227.wav	front end: alef after a letter with no vowel
+ch_04_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_04_arabic_tts_dataset_318.wav	front end: no vowel
+ch_04_arabic_tts_dataset_331.wav	front end: no vowel
+ch_04_arabic_tts_dataset_409.wav	front end: no vowel
+ch_04_arabic_tts_dataset_411.wav	front end: tanwin inside a word
+ch_04_arabic_tts_dataset_414.wav	front end: no vowel
+ch_04_arabic_tts_dataset_420.wav	front end: no vowel
+ch_04_arabic_tts_dataset_45.wav	front end: no vowel
+ch_04_arabic_tts_dataset_47.wav	front end: no vowel
+ch_04_arabic_tts_dataset_87.wav	front end: no vowel
+ch_04_arabic_tts_dataset_88.wav	front end: no vowel
+ch_05_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_05_arabic_tts_dataset_104.wav	front end: no vowel
+ch_05_arabic_tts_dataset_112.wav	front end: no vowel
+ch_05_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_05_arabic_tts_dataset_207.wav	front end: no vowel
+ch_05_arabic_tts_dataset_216.wav	front end: mark on alef
+ch_05_arabic_tts_dataset_223.wav	front end: no vowel
+ch_05_arabic_tts_dataset_245.wav	front end: no vowel
+ch_05_arabic_tts_dataset_256.wav	front end: no vowel
+ch_05_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_05_arabic_tts_dataset_330.wav	front end: tanwin inside a word, mark on alef
+ch_05_arabic_tts_dataset_353.wav	front end: no vowel
+ch_05_arabic_tts_dataset_378.wav	front end: no vowel
+ch_05_arabic_tts_dataset_4.wav	front end: no vowel
+ch_05_arabic_tts_dataset_421.wav	front end: alef with no hamza
+ch_05_arabic_tts_dataset_498.wav	front end: no vowel
+ch_05_arabic_tts_dataset_546.wav	front end: no vowel
+ch_05_arabic_tts_dataset_582.wav	front end: no vowel
+ch_05_arabic_tts_dataset_583.wav	front end: no vowel
+ch_05_arabic_tts_dataset_634.wav	front end: no vowel
+ch_05_arabic_tts_dataset_636.wav	front end: no vowel
+ch_05_arabic_tts_dataset_681.wav	LibriVox announcement, end
+ch_05_arabic_tts_dataset_74.wav	front end: two vowel marks
+ch_06_arabic_tts_dataset_106.wav	front end: no vowel
+ch_06_arabic_tts_dataset_182.wav	front end: no vowel
+ch_06_arabic_tts_dataset_183.wav	front end: alef with no hamza
+ch_06_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_06_arabic_tts_dataset_217.wav	front end: no vowel
+ch_06_arabic_tts_dataset_220.wav	front end: no vowel
+ch_06_arabic_tts_dataset_221.wav	front end: tanwin inside a word, no vowel
+ch_06_arabic_tts_dataset_226.wav	front end: no vowel
+ch_06_arabic_tts_dataset_264.wav	front end: tanwin inside a word
+ch_06_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_06_arabic_tts_dataset_337.wav	front end: two vowel marks, no vowel
+ch_06_arabic_tts_dataset_363.wav	front end: no vowel
+ch_06_arabic_tts_dataset_4.wav	LibriVox announcement, start
+ch_06_arabic_tts_dataset_433.wav	front end: no vowel
+ch_06_arabic_tts_dataset_449.wav	front end: no vowel
+ch_06_arabic_tts_dataset_457.wav	front end: alef with no hamza
+ch_06_arabic_tts_dataset_46.wav	front end: no vowel
+ch_06_arabic_tts_dataset_55.wav	front end: alef after a letter with no vowel
+ch_06_arabic_tts_dataset_623.wav	LibriVox announcement, end
+ch_06_arabic_tts_dataset_71.wav	front end: alef after a letter with no vowel
+ch_06_arabic_tts_dataset_87.wav	front end: no vowel
+ch_07_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_07_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_07_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_07_arabic_tts_dataset_30.wav	front end: no vowel
+ch_08_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_08_arabic_tts_dataset_10.wav	front end: alef after a letter with no vowel
+ch_08_arabic_tts_dataset_113.wav	front end: alef with no hamza, no vowel
+ch_08_arabic_tts_dataset_12.wav	front end: alef after a letter with no vowel
+ch_08_arabic_tts_dataset_159.wav	front end: no vowel
+ch_08_arabic_tts_dataset_190.wav	front end: no vowel
+ch_08_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_08_arabic_tts_dataset_20.wav	front end: alef after a letter with no vowel
+ch_08_arabic_tts_dataset_250.wav	front end: no vowel
+ch_08_arabic_tts_dataset_287.wav	front end: no vowel
+ch_08_arabic_tts_dataset_292.wav	front end: no vowel
+ch_08_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_08_arabic_tts_dataset_4.wav	front end: alef after a letter with no vowel
+ch_08_arabic_tts_dataset_40.wav	front end: no vowel
+ch_08_arabic_tts_dataset_400.wav	front end: no vowel
+ch_08_arabic_tts_dataset_403.wav	front end: no vowel
+ch_08_arabic_tts_dataset_447.wav	front end: no vowel
+ch_08_arabic_tts_dataset_448.wav	front end: no vowel
+ch_08_arabic_tts_dataset_451.wav	front end: no vowel
+ch_08_arabic_tts_dataset_532.wav	front end: no vowel
+ch_08_arabic_tts_dataset_575.wav	LibriVox announcement, end
+ch_08_arabic_tts_dataset_93.wav	front end: no vowel
+ch_09_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_09_arabic_tts_dataset_165.wav	front end: no vowel
+ch_09_arabic_tts_dataset_185.wav	front end: no vowel
+ch_09_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_09_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_09_arabic_tts_dataset_438.wav	front end: two vowel marks
+ch_09_arabic_tts_dataset_476.wav	front end: alef after a letter with no vowel
+ch_09_arabic_tts_dataset_477.wav	front end: alef after a letter with no vowel
+ch_09_arabic_tts_dataset_485.wav	front end: no vowel
+ch_09_arabic_tts_dataset_539.wav	front end: mark on alef
+ch_09_arabic_tts_dataset_570.wav	front end: no vowel
+ch_09_arabic_tts_dataset_634.wav	LibriVox announcement, end
+ch_10_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_10_arabic_tts_dataset_114.wav	front end: two vowel marks
+ch_10_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_10_arabic_tts_dataset_213.wav	front end: two vowel marks, no vowel
+ch_10_arabic_tts_dataset_246.wav	front end: two vowel marks
+ch_10_arabic_tts_dataset_261.wav	front end: no vowel
+ch_10_arabic_tts_dataset_292.wav	front end: two vowel marks
+ch_10_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_10_arabic_tts_dataset_304.wav	front end: no vowel
+ch_10_arabic_tts_dataset_411.wav	front end: no vowel
+ch_10_arabic_tts_dataset_462.wav	front end: no vowel
+ch_10_arabic_tts_dataset_469.wav	front end: no vowel
+ch_10_arabic_tts_dataset_489.wav	front end: no vowel
+ch_10_arabic_tts_dataset_515.wav	front end: two vowel marks
+ch_10_arabic_tts_dataset_602.wav	front end: no vowel
+ch_10_arabic_tts_dataset_616.wav	LibriVox announcement, end
+ch_11_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_11_arabic_tts_dataset_111.wav	front end: tanwin inside a word, no vowel
+ch_11_arabic_tts_dataset_159.wav	front end: no vowel
+ch_11_arabic_tts_dataset_193.wav	front end: no vowel
+ch_11_arabic_tts_dataset_194.wav	front end: no vowel
+ch_11_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_11_arabic_tts_dataset_233.wav	front end: tanwin inside a word
+ch_11_arabic_tts_dataset_24.wav	front end: alef with no hamza
+ch_11_arabic_tts_dataset_253.wav	front end: no vowel
+ch_11_arabic_tts_dataset_311.wav	front end: no vowel
+ch_11_arabic_tts_dataset_464.wav	front end: no vowel
+ch_11_arabic_tts_dataset_48.wav	front end: no vowel
+ch_11_arabic_tts_dataset_497.wav	front end: alef after a letter with no vowel, no vowel
+ch_11_arabic_tts_dataset_502.wav	front end: no vowel
+ch_11_arabic_tts_dataset_509.wav	front end: no vowel
+ch_11_arabic_tts_dataset_510.wav	front end: no vowel
+ch_11_arabic_tts_dataset_528.wav	front end: no vowel
+ch_11_arabic_tts_dataset_57.wav	front end: no vowel, alef after a letter with no vowel
+ch_11_arabic_tts_dataset_596.wav	front end: tanwin inside a word
+ch_11_arabic_tts_dataset_88.wav	front end: no vowel
+ch_11_arabic_tts_dataset_90.wav	front end: no vowel
+ch_12_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_12_arabic_tts_dataset_105.wav	front end: tanwin inside a word
+ch_12_arabic_tts_dataset_114.wav	front end: two vowel marks
+ch_12_arabic_tts_dataset_116.wav	front end: no vowel
+ch_12_arabic_tts_dataset_137.wav	front end: no vowel
+ch_12_arabic_tts_dataset_157.wav	front end: no vowel
+ch_12_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_12_arabic_tts_dataset_225.wav	front end: mark on alef
+ch_12_arabic_tts_dataset_242.wav	front end: no vowel
+ch_12_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_12_arabic_tts_dataset_319.wav	front end: no vowel
+ch_12_arabic_tts_dataset_321.wav	front end: no vowel
+ch_12_arabic_tts_dataset_323.wav	front end: no vowel
+ch_12_arabic_tts_dataset_345.wav	front end: no vowel
+ch_12_arabic_tts_dataset_352.wav	front end: no vowel
+ch_12_arabic_tts_dataset_353.wav	front end: no vowel
+ch_12_arabic_tts_dataset_354.wav	front end: no vowel
+ch_12_arabic_tts_dataset_387.wav	front end: tanwin inside a word
+ch_12_arabic_tts_dataset_389.wav	front end: tanwin inside a word
+ch_12_arabic_tts_dataset_390.wav	front end: tanwin inside a word
+ch_12_arabic_tts_dataset_398.wav	front end: tanwin inside a word, no vowel
+ch_12_arabic_tts_dataset_423.wav	front end: no vowel
+ch_12_arabic_tts_dataset_475.wav	front end: no vowel
+ch_12_arabic_tts_dataset_49.wav	front end: mark on alef
+ch_12_arabic_tts_dataset_5.wav	front end: lam before hamza
+ch_12_arabic_tts_dataset_54.wav	front end: no vowel
+ch_12_arabic_tts_dataset_650.wav	LibriVox announcement, end
+ch_12_arabic_tts_dataset_7.wav	front end: two vowel marks
+ch_12_arabic_tts_dataset_89.wav	front end: two vowel marks, no vowel
+ch_12_arabic_tts_dataset_90.wav	front end: tanwin inside a word, mark on alef
+ch_12_arabic_tts_dataset_91.wav	front end: no vowel
+ch_13_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_13_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_13_arabic_tts_dataset_25.wav	front end: no vowel
+ch_13_arabic_tts_dataset_27.wav	front end: no vowel
+ch_13_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_13_arabic_tts_dataset_77.wav	front end: no vowel
+ch_13_arabic_tts_dataset_8.wav	front end: two vowel marks
+ch_13_arabic_tts_dataset_81.wav	front end: two vowel marks
+ch_13_arabic_tts_dataset_84.wav	front end: no vowel
+ch_14_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_14_arabic_tts_dataset_14.wav	front end: tanwin inside a word, mark on alef
+ch_14_arabic_tts_dataset_15.wav	front end: tanwin inside a word, mark on alef
+ch_14_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_14_arabic_tts_dataset_296.wav	front end: two vowel marks
+ch_14_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_14_arabic_tts_dataset_435.wav	front end: no vowel
+ch_14_arabic_tts_dataset_479.wav	front end: no vowel
+ch_14_arabic_tts_dataset_582.wav	front end: tanwin inside a word
+ch_14_arabic_tts_dataset_605.wav	LibriVox announcement, end
+ch_15_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_15_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_15_arabic_tts_dataset_20.wav	front end: no vowel
+ch_15_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_15_arabic_tts_dataset_395.wav	front end: no vowel
+ch_15_arabic_tts_dataset_482.wav	front end: no vowel
+ch_15_arabic_tts_dataset_510.wav	front end: no vowel
+ch_15_arabic_tts_dataset_554.wav	front end: no vowel
+ch_15_arabic_tts_dataset_592.wav	front end: no vowel
+ch_15_arabic_tts_dataset_646.wav	LibriVox announcement, end
+ch_15_arabic_tts_dataset_87.wav	front end: alef with no hamza
+ch_16_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_16_arabic_tts_dataset_11.wav	front end: no vowel
+ch_16_arabic_tts_dataset_142.wav	front end: no vowel
+ch_16_arabic_tts_dataset_143.wav	front end: no vowel
+ch_16_arabic_tts_dataset_150.wav	front end: two vowel marks
+ch_16_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_16_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_16_arabic_tts_dataset_318.wav	front end: no vowel
+ch_16_arabic_tts_dataset_371.wav	front end: no vowel
+ch_16_arabic_tts_dataset_382.wav	front end: no vowel
+ch_16_arabic_tts_dataset_426.wav	front end: no vowel
+ch_16_arabic_tts_dataset_458.wav	front end: no vowel
+ch_16_arabic_tts_dataset_496.wav	front end: tanwin inside a word
+ch_16_arabic_tts_dataset_505.wav	front end: no vowel
+ch_16_arabic_tts_dataset_558.wav	front end: two vowel marks
+ch_16_arabic_tts_dataset_581.wav	LibriVox announcement, end
+ch_16_arabic_tts_dataset_83.wav	front end: two vowel marks
+ch_17_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_17_arabic_tts_dataset_135.wav	front end: no vowel
+ch_17_arabic_tts_dataset_154.wav	front end: no vowel
+ch_17_arabic_tts_dataset_199.wav	front end: no vowel
+ch_17_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_17_arabic_tts_dataset_205.wav	front end: no vowel
+ch_17_arabic_tts_dataset_263.wav	front end: no vowel
+ch_17_arabic_tts_dataset_285.wav	front end: no vowel
+ch_17_arabic_tts_dataset_296.wav	front end: no vowel
+ch_17_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_17_arabic_tts_dataset_338.wav	front end: no vowel
+ch_17_arabic_tts_dataset_467.wav	front end: no vowel
+ch_17_arabic_tts_dataset_55.wav	front end: no vowel
+ch_17_arabic_tts_dataset_623.wav	LibriVox announcement, end
+ch_17_arabic_tts_dataset_82.wav	front end: no vowel
+ch_18_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_18_arabic_tts_dataset_136.wav	front end: no vowel
+ch_18_arabic_tts_dataset_149.wav	front end: no vowel
+ch_18_arabic_tts_dataset_15.wav	front end: no vowel
+ch_18_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_18_arabic_tts_dataset_223.wav	front end: two vowel marks, no vowel
+ch_18_arabic_tts_dataset_245.wav	front end: no vowel
+ch_18_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_18_arabic_tts_dataset_302.wav	front end: no vowel
+ch_18_arabic_tts_dataset_320.wav	front end: no vowel
+ch_18_arabic_tts_dataset_321.wav	front end: no vowel
+ch_18_arabic_tts_dataset_404.wav	front end: no vowel
+ch_18_arabic_tts_dataset_412.wav	front end: no vowel
+ch_18_arabic_tts_dataset_414.wav	front end: no vowel
+ch_18_arabic_tts_dataset_448.wav	front end: mark on alef
+ch_18_arabic_tts_dataset_457.wav	front end: no vowel, alef after a letter with no vowel
+ch_18_arabic_tts_dataset_503.wav	front end: no vowel
+ch_18_arabic_tts_dataset_512.wav	front end: no vowel
+ch_18_arabic_tts_dataset_523.wav	front end: no vowel
+ch_18_arabic_tts_dataset_611.wav	LibriVox announcement, end
+ch_18_arabic_tts_dataset_94.wav	front end: no vowel
+ch_19_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_19_arabic_tts_dataset_127.wav	front end: no vowel, alef after a letter with no vowel
+ch_19_arabic_tts_dataset_153.wav	front end: no vowel
+ch_19_arabic_tts_dataset_176.wav	front end: no vowel
+ch_19_arabic_tts_dataset_178.wav	front end: no vowel
+ch_19_arabic_tts_dataset_195.wav	front end: no vowel
+ch_19_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_19_arabic_tts_dataset_204.wav	front end: no vowel
+ch_19_arabic_tts_dataset_248.wav	front end: no vowel
+ch_19_arabic_tts_dataset_282.wav	front end: no vowel
+ch_19_arabic_tts_dataset_283.wav	front end: no vowel
+ch_19_arabic_tts_dataset_407.wav	front end: no vowel
+ch_19_arabic_tts_dataset_427.wav	front end: no vowel
+ch_19_arabic_tts_dataset_453.wav	front end: no vowel
+ch_19_arabic_tts_dataset_499.wav	front end: no vowel
+ch_19_arabic_tts_dataset_502.wav	front end: no vowel
+ch_19_arabic_tts_dataset_515.wav	front end: no vowel
+ch_19_arabic_tts_dataset_540.wav	front end: no vowel
+ch_19_arabic_tts_dataset_548.wav	front end: no vowel
+ch_19_arabic_tts_dataset_549.wav	front end: no vowel
+ch_19_arabic_tts_dataset_563.wav	front end: no vowel
+ch_19_arabic_tts_dataset_583.wav	front end: no vowel
+ch_19_arabic_tts_dataset_604.wav	front end: no vowel
+ch_19_arabic_tts_dataset_605.wav	front end: no vowel
+ch_19_arabic_tts_dataset_614.wav	front end: no vowel
+ch_19_arabic_tts_dataset_627.wav	LibriVox announcement, end
+ch_19_arabic_tts_dataset_94.wav	front end: no vowel, alef after a letter with no vowel
+ch_20_arabic_tts_dataset_1.wav	LibriVox announcement, start
+ch_20_arabic_tts_dataset_123.wav	front end: no vowel
+ch_20_arabic_tts_dataset_130.wav	front end: no vowel
+ch_20_arabic_tts_dataset_2.wav	LibriVox announcement, start
+ch_20_arabic_tts_dataset_217.wav	front end: no vowel
+ch_20_arabic_tts_dataset_275.wav	front end: no vowel
+ch_20_arabic_tts_dataset_3.wav	LibriVox announcement, start
+ch_20_arabic_tts_dataset_309.wav	front end: no vowel
+ch_20_arabic_tts_dataset_36.wav	front end: no vowel
+ch_20_arabic_tts_dataset_4.wav	LibriVox announcement, start

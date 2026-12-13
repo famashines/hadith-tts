@@ -1,0 +1,14 @@
+[project]
+name = "hadith-tts"
+version = "0.1.0"
+description = "A small text-to-speech model for Classical Arabic hadith text, with the time of each word"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+keywords = ["text-to-speech", "arabic", "classical-arabic", "hadith", "onnx"]
+
+[project.urls]
+Homepage = "https://hadith-tts.famashines.com"
+Repository = "https://github.com/famashines/hadith-tts"
+Changelog = "https://github.com/famashines/hadith-tts/blob/main/CHANGELOG.md"

@@ -1,0 +1,87 @@
+import unittest
+
+try:
+    import numpy as np
+except ImportError:
+    raise unittest.SkipTest("numpy is not installed")
+
+from hadith_tts.frontend import record
+from hadith_tts.hadith import source
+from hadith_tts.phones import SP, SYMBOL_TO_ID
+from synth import PAUSES, speak
+
+
+FORCED = ("وَرَوَاهُ الزُّهْرِيُّ عَنْ عُبَيْدِ اللَّهِ بْنِ عَبْدِ اللَّهِ بْنِ عُتْبَةَ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم وَقَدْ رَوَاهُ أَبُو إِسْحَاقَ الْهَمْدَانِيُّ عَنْ سَعِيدِ بْنِ جُبَيْرٍ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم \u200f.\u200f ")
+
+
+class Session:
+    def __init__(self, extra=0):
+        self.calls, self.frames, self.extra = [], [], extra
+
+    def run(self, names, feeds):
+        assert names == ["audio", "durations"] and not feeds["stress"].any() and feeds["stress"].shape == feeds["tokens"].shape
+        tokens = feeds["tokens"][0].tolist()
+        self.calls.append(tokens)
+        frames = np.array([[0 if token == SYMBOL_TO_ID[SP] else round((1 + place % 3) / float(feeds["speed"][0]))
+                            for place, token in enumerate(tokens)]], np.int64)
+        self.frames.append(frames[0])
+        return [np.full((1, frames.sum() * 256 + self.extra), 2.0 * len(self.calls), np.float32), frames]
+
+
+class Synth(unittest.TestCase):
+    def check(self, raw, speed=1.0):
+        hadith, session = source(raw), Session()
+        audio, result, seconds = speak(session, hadith, speed=speed)
+        parts = result["parts"]
+        self.assertEqual(session.calls, [part["tokens"] for part in record(hadith)["parts"]])
+        self.assertEqual((len(audio), audio.dtype), (result["samples"], np.float32))
+        self.assertNotIn("tokens", parts[0])
+        self.assertAlmostEqual(float(np.abs(audio).max()), 0.99, places=5)
+        self.assertAlmostEqual(float(audio[0]), 0.99 / len(parts), places=5)
+        for part, following in zip(parts, parts[1:]):
+            self.assertEqual(part["end_sample"] + part["silence_samples"], following["start_sample"])
+            self.assertFalse(audio[part["end_sample"]:following["start_sample"]].any())
+        for word in result["words"]:
+            part = [part for part in parts if part["first_word"] is not None and part["first_word"] <= word["number"]][-1]
+            self.assertTrue(part["start_sample"] <= word["start_sample"] <= word["end_sample"] <= part["end_sample"], word)
+        return parts
+
+    def test_parts_joined_with_silences(self):
+        parts = self.check("قَالَ‏ النَّبِيُّ : ‏نَعَمْ . " + "الم قَال َ رَجُلٌ يَا رَسُولَ اللَّهِ . " * 3)
+        self.assertEqual([part["silence_samples"] for part in parts], [5280, 5280, 0])
+
+    def test_long_text_with_no_marks(self):
+        parts = self.check("قَالَ رَجُلٌ يَا رَسُولَ اللَّهِ " * 40)
+        self.assertEqual([part["place"] for part in parts], ["breath"] * 9 + ["end"])
+
+    def test_forced_cut_has_no_silence(self):
+        parts = self.check(FORCED)
+        self.assertEqual([(part["place"], part["silence_samples"]) for part in parts], [("particle", 0), ("breath", 0), ("mark", 0)])
+
+    def test_speed_goes_to_the_model_and_the_timeline_follows(self):
+        raw = "قَالَ‏ النَّبِيُّ : ‏نَعَمْ . " + "الم قَال َ رَجُلٌ يَا رَسُولَ اللَّهِ . " * 3
+        usual, slow = self.check(raw), self.check(raw, 0.5)
+        self.assertEqual([2 * (part["end_sample"] - part["start_sample"]) for part in usual],
+                         [part["end_sample"] - part["start_sample"] for part in slow])
+        self.assertEqual([part["silence_samples"] for part in usual], [part["silence_samples"] for part in slow])
+
+    def test_quiet_pauses(self):
+        hadith, session = source("قَالَ‏ النَّبِيُّ : ‏نَعَمْ . " + "الم قَال َ رَجُلٌ يَا رَسُولَ اللَّهِ . " * 3), Session()
+        loud, result, seconds = speak(session, hadith)
+        quiet, same, seconds = speak(Session(), hadith, 20)
+        self.assertEqual(result, same)
+        self.assertTrue(np.array_equal(loud, speak(Session(), hadith, 0)[0]))
+        for part, tokens, frames in zip(result["parts"], session.calls, session.frames):
+            pause = np.repeat(np.repeat(np.isin(tokens, PAUSES), frames), 256)
+            span = slice(part["start_sample"], part["end_sample"])
+            gain = quiet[span] / loud[span]
+            self.assertTrue(pause[0] and pause[-1] and not pause.all())
+            self.assertTrue(np.array_equal(gain[~pause], np.ones((~pause).sum(), np.float32)))
+            self.assertAlmostEqual(float(gain[0]), 0.1, places=6)
+            self.assertAlmostEqual(float(gain[pause].min()), 0.1, places=6)
+            self.assertLess(float(gain[-1]), 0.11)
+            self.assertLess(float(np.abs(np.diff(gain)).max()), 1 / 256)
+
+    def test_wrong_audio_length_stops(self):
+        with self.assertRaises(AssertionError):
+            speak(Session(extra=1), source("قَالَ النَّبِيُّ"))

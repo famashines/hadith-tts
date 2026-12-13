@@ -1,0 +1,6 @@
+__pycache__/
+data/
+kaggle/dataset/*
+!kaggle/dataset/dataset-metadata.json
+results/hadith-test.tsv
+results/*-clips.jsonl
