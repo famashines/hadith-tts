@@ -4,7 +4,7 @@ title: "hadith-tts: a small text-to-speech model for Classical Arabic hadith tex
 type: software
 authors:
   - name: "The hadith-tts authors"
-version: 0.1.1
+version: 0.1.2
 date-released: 2026-12-14
 license: Apache-2.0
 repository-code: "https://github.com/famashines/hadith-tts"

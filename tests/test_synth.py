@@ -8,7 +8,7 @@ except ImportError:
 from hadith_tts.frontend import record
 from hadith_tts.hadith import source
 from hadith_tts.phones import SP, SYMBOL_TO_ID
-from synth import LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, PAUSES, speak
+from synth import LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, PAUSES, STOPS, room, speak
 
 
 FORCED = ("وَرَوَاهُ الزُّهْرِيُّ عَنْ عُبَيْدِ اللَّهِ بْنِ عَبْدِ اللَّهِ بْنِ عُتْبَةَ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم وَقَدْ رَوَاهُ أَبُو إِسْحَاقَ الْهَمْدَانِيُّ عَنْ سَعِيدِ بْنِ جُبَيْرٍ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم \u200f.\u200f ")
@@ -22,7 +22,9 @@ class Session:
         assert names == ["audio", "durations"] and not feeds["stress"].any() and feeds["stress"].shape == feeds["tokens"].shape
         tokens = feeds["tokens"][0].tolist()
         self.calls.append(tokens)
-        frames = np.array([[0 if token == SYMBOL_TO_ID[SP] else round((1 + place % 3) / float(feeds["speed"][0]))
+        speed = feeds["speed"] if feeds["speed"].shape == (len(tokens),) else np.repeat(feeds["speed"], len(tokens))
+        assert feeds["speed"].shape in ((1,), (len(tokens),))
+        frames = np.array([[0 if token == SYMBOL_TO_ID[SP] else round((1 + place % 3) / float(speed[place]))
                             for place, token in enumerate(tokens)]], np.int64)
         self.frames.append(frames[0])
         return [np.full((1, frames.sum() * 256 + self.extra), 2.0 * len(self.calls), np.float32), frames]
@@ -101,6 +103,35 @@ class Synth(unittest.TestCase):
         self.assertAlmostEqual(float(gain[end]), 10 ** (6 / 20), places=5)
         self.assertTrue(np.allclose(gain[end + (LIFT_HOLD + LIFT_FALL) * 256:], 1, atol=1e-6))
         self.assertLess(float(np.abs(np.diff(gain)).max()), 1 / 256)
+
+    def test_stretch_ends_and_tail(self):
+        hadith, session = source("قَالَ‏ النَّبِيُّ : ‏نَعَمْ . " + "الم قَال َ رَجُلٌ يَا رَسُولَ اللَّهِ . " * 3), Session()
+        plain, result, seconds = speak(session, hadith)
+        self.assertTrue(np.array_equal(plain, speak(Session(), hadith, stretch=1.0, tail=0.0)[0]))
+        longer = Session()
+        audio, stretched, seconds = speak(longer, hadith, stretch=1.25)
+        self.assertEqual(len(audio), stretched["samples"])
+        for tokens, frames, more in zip(session.calls, session.frames, longer.frames):
+            last = [i for i, (sound, following) in enumerate(zip(tokens, tokens[1:])) if sound not in PAUSES and following in STOPS]
+            self.assertTrue(last)
+            self.assertTrue(np.array_equal(more[last], np.round(frames[last] * 1.25)))
+            self.assertTrue(np.array_equal(np.delete(more, last), np.delete(frames, last)))
+        roomed, same, seconds = speak(Session(), hadith, tail=44)
+        self.assertEqual(result, same)
+        part = result["parts"][0]
+        silence = slice(part["end_sample"], part["end_sample"] + part["silence_samples"])
+        self.assertFalse(plain[silence].any())
+        self.assertLess(float(np.abs(roomed[silence][-240:]).max()), float(np.abs(roomed[silence][:240]).max()))
+
+    def test_room_response(self):
+        impulse = np.zeros(24000, np.float32)
+        impulse[100] = 1.0
+        self.assertIs(room(impulse, 0), impulse)
+        tail = room(impulse, 44)
+        self.assertEqual((len(tail), tail.dtype), (len(impulse), np.float32))
+        self.assertTrue(np.allclose(tail[:100], 0, atol=1e-6))
+        self.assertAlmostEqual(float(tail[100]), 1.0, places=5)
+        self.assertAlmostEqual(float(10 * np.log10((tail[101:] ** 2).sum())), -16.9, delta=0.2)
 
     def test_wrong_audio_length_stops(self):
         with self.assertRaises(AssertionError):

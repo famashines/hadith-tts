@@ -47,8 +47,8 @@ You need `git`, Python 3.10 or newer and [uv](https://docs.astral.sh/uv/).
    On macOS use `shasum -a 256 -c` in place of `sha256sum -c`. The release also has the file
    `SHA256SUMS`.
 
-4. Make the first audio from one text with vowel marks. `uv` installs numpy, onnxruntime and
-   soundfile for this command.
+4. Make the first audio from one text with vowel marks. `uv` installs numpy, onnx, onnxruntime
+   and soundfile for this command.
 
    ```
    uv run synth.py --onnx hadith-tts-0.1.onnx "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى" --out out
@@ -57,7 +57,8 @@ You need `git`, Python 3.10 or newer and [uv](https://docs.astral.sh/uv/).
    The command writes `out/text.wav` (24 kHz, 16 bit, one channel) and `out/text.json`, and it
    prints the length of the audio.
 
-With no `uv`: install the Python packages numpy, onnxruntime and soundfile, then use
+With no `uv`: install the Python packages numpy, onnxruntime and soundfile (and onnx for
+`--stretch-ends`), then use
 `python3 synth.py` with the same arguments.
 
 The example text is the start of the words of the Prophet in Sahih al-Bukhari, hadith 1. Its
@@ -87,7 +88,10 @@ vowel marks are those of [hadith-api](https://github.com/fawazahmed0/hadith-api)
 - **Options.** `--out <folder>` sets the folder of the two files. `--threads <n>` sets the CPU
   threads (default 1). `--quiet-pauses <dB>` makes the pauses of the model quieter.
   `--lift-ends <dB>` sets how much louder `synth.py` makes the last consonant before a pause
-  (default 8; 0 gives the audio of version 0.1.0).
+  (default 8; 0 gives the audio of version 0.1.0). `--tail <dB>` adds a short room decay after
+  the speech: the gain of the decay response in dB (default 44; a larger value is quieter; 0
+  gives the audio of version 0.1.1). `--stretch-ends <factor>` makes the last sound before each stop longer (default 1:
+  off; it makes the recognition test worse).
 - `synth.py` needs only the file `hadith-tts-0.1.onnx`. The file `hadith-tts-0.1.json` of the
   release describes the model for other programs; `synth.py` does not read it.
 
@@ -166,8 +170,8 @@ How each value is measured:
 - **Word times.** The share of the words whose start and end are both within 40 ms of a
   forced alignment of the same audio.
 
-The values are for the audio of the model with no lift of the last consonant
-(`--lift-ends 0`).
+The values are for the audio of the model with no processing at the stops
+(`--lift-ends 0 --tail 0`).
 
 On the test texts this version has more wrong characters than the last state of the first
 training (1.68% against 1.13%), and it is better on UTMOS (2.50 against 2.29). No person
@@ -216,8 +220,9 @@ and the measured limits of the model.
   in a long passage with no mark. The rule for the added pauses comes from one reader of
   prose.
 - **The end of a sentence.** The model makes the last consonant before a pause weaker than
-  the reader does. `synth.py` makes it louder (`--lift-ends`). The model file does not, and the
-  sound still stops faster than that of the reader.
+  the reader does. `synth.py` makes it louder (`--lift-ends`) and adds a short room decay
+  (`--tail`). The model file does not do this, and the last sound stays about 10% shorter than
+  that of the reader. The tail costs 0.0 to 0.3 points of word error rate in the 6 test rows (about 0.2 on the hadith set) and 0.02 of UTMOS, and it did not pass 1 of the 6 rows of the gate that was written before the measurement.
 - **One voice, Arabic only.** There is no second voice and no recitation style.
 
 ## Disclaimer
@@ -230,8 +235,11 @@ audio with a qualified reader or a reliable recording before you use it.
 
 - Audio with word times for all hadith of the six books.
 - Training data for narrator names and joined words.
-- A listener test.
-- A review by a reader of Classical Arabic.
+- A new voice with more expression: training speech from a larger speech model, with a voice
+  that is not that of a real person. A test of three candidate models started on 2026-12-14.
+- Phrase endings with the full length of a reader, made by the model. In version 0.1.2 the last
+  sound before a stop is still about 10% short; a longer sound made by `synth.py` made the
+  recognition test worse.
 - A speed measurement on a phone.
 
 ## Licence and credits

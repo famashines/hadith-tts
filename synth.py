@@ -2,6 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #     "numpy",
+#     "onnx",
 #     "onnxruntime",
 #     "soundfile",
 # ]
@@ -20,6 +21,8 @@ from hadith_tts.phones import ARABIC, BOS, EOS, SP, SYMBOL_TO_ID
 
 HOP, RATE = 256, 24000
 PAUSES = [SYMBOL_TO_ID[symbol] for symbol in (BOS, EOS, SP, *PAUSE_SYMBOLS)]
+STOPS = [SYMBOL_TO_ID[symbol] for symbol in (EOS, *PAUSE_SYMBOLS)]
+TAIL_SECONDS, TAIL_DECAY = 0.35, 0.3
 LIFTED = [SYMBOL_TO_ID[phone.symbol] for phone in ARABIC
           if phone.voiceless and phone.symbol not in ("s", "ʃ", "sˤ") or phone.symbol in ("b", "d")]
 LIFT_STOP, LIFT_HOLD, LIFT_FALL = 4, 6, 3
@@ -56,30 +59,61 @@ def find(first, number=None):
     return first, number, source(texts[0], (first, number))
 
 
-def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0):
+def open_model(path, options):
+    import onnx
+    import onnxruntime as ort
+
+    model = onnx.load(path)
+    next(item for item in model.graph.input if item.name == "speed").type.tensor_type.shape.dim[0].dim_param = "tokens"
+    return ort.InferenceSession(model.SerializeToString(), options, providers=["CPUExecutionProvider"])
+
+
+def speeds(tokens, speed, stretch):
+    if stretch == 1:
+        return np.array([speed], np.float32)
+    found = np.full(len(tokens), speed, np.float32)
+    found[[i for i, (sound, following) in enumerate(zip(tokens, tokens[1:])) if sound not in PAUSES and following in STOPS]] /= stretch
+    return found
+
+
+def shaped(session, tokens, stress=None, speed=1.0, quiet=0.0, lift=0.0, stretch=1.0):
+    tokens, one = np.array([tokens], np.int64), np.array([1.0], np.float32)
+    audio, frames = session.run(["audio", "durations"], {
+        "tokens": tokens, "stress": np.zeros_like(tokens) if stress is None else np.array([stress], np.int64),
+        "voice": np.array([0], np.int64), "speed": speeds(tokens[0], speed, stretch), "pitch_shift": one * 0, "pitch_range": one})
+    assert audio.shape[1] == frames.sum() * HOP, "the audio length is not the sum of the durations times 256"
+    pause = np.r_[True, np.repeat(np.isin(tokens[0], PAUSES), frames[0]), True]
+    knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens[0], frames[0], lift)
+    gain = np.interp(np.arange(audio.shape[1]), np.arange(len(knots)) * HOP, knots)
+    return audio[0] * gain.astype(np.float32), frames[0]
+
+
+def room(audio, tail):
+    if not tail:
+        return audio
+    size = int(TAIL_SECONDS * RATE)
+    decay = np.random.default_rng(0).standard_normal(size - 1) * np.exp(-6.9 * np.arange(1, size) / RATE / TAIL_DECAY)
+    response, length = np.r_[1.0, decay * 10 ** (-tail / 20)], len(audio) + size - 1
+    return np.fft.irfft(np.fft.rfft(audio, length) * np.fft.rfft(response, length), length)[:len(audio)].astype(np.float32)
+
+
+def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0):
     parts = record(hadith)["parts"]
     if not parts:
         sys.exit("FAIL: the text has no sound")
-    audios, durations, seconds, one = [], [], 0.0, np.array([1.0], np.float32)
+    audios, durations, seconds = [], [], 0.0
     for part in parts:
-        tokens = np.array([part["tokens"]], np.int64)
         start = time.perf_counter()
-        audio, frames = session.run(["audio", "durations"], {
-            "tokens": tokens, "stress": np.zeros_like(tokens), "voice": np.array([0], np.int64),
-            "speed": one * speed, "pitch_shift": one * 0, "pitch_range": one})
+        audio, frames = shaped(session, part["tokens"], None, speed, quiet, lift, stretch)
         seconds += time.perf_counter() - start
-        assert audio.shape[1] == frames.sum() * HOP, "the audio length is not the sum of the durations times 256"
-        pause = np.r_[True, np.repeat(np.isin(tokens[0], PAUSES), frames[0]), True]
-        knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens[0], frames[0], lift)
-        gain = np.interp(np.arange(audio.shape[1]), np.arange(len(knots)) * HOP, knots)
-        audios.append(audio[0] * gain.astype(np.float32))
-        durations.append(frames[0].tolist())
+        audios.append(audio)
+        durations.append(frames.tolist())
     result = record(hadith, durations)
-    scale = min(1.0, 0.99 / max(max(np.abs(audio).max() for audio in audios), 1e-9))
     pieces = []
     for audio, part in zip(audios, result["parts"]):
-        pieces += [audio * scale, np.zeros(part["silence_samples"], np.float32)]
-    joined = np.concatenate(pieces).astype(np.float32)
+        pieces += [audio, np.zeros(part["silence_samples"], np.float32)]
+    joined = room(np.concatenate(pieces), tail)
+    joined = (joined * min(1.0, 0.99 / max(np.abs(joined).max(), 1e-9))).astype(np.float32)
     assert len(joined) == result["samples"], "the joined audio does not have the length of the timeline"
     return joined, result, seconds
 
@@ -97,6 +131,12 @@ def main():
     parser.add_argument("--lift-ends", type=float, default=8.0, metavar="DB",
                         help="make the last consonant before a pause louder, from 0 dB at its start to this many dB at its end; "
                              "for b, d and the voiceless consonants but s, ʃ, sˤ (default 8; 0: no change)")
+    parser.add_argument("--stretch-ends", type=float, default=1.0, metavar="FACTOR",
+                        help="make the last sound before each stop this many times longer (default 1: no change; "
+                             "1.12 makes the recogniser worse, see CHANGELOG.md)")
+    parser.add_argument("--tail", type=float, default=44.0, metavar="DB",
+                        help="add a short room decay of 300 ms: the gain of its response in dB, a larger value is quieter; "
+                             "the full tail has about 17 dB less energy than the direct sound at 44 (default 44; 0: no tail)")
     args = parser.parse_args()
     if len(args.source) > 2:
         parser.error("give <book> <number>, or one text in quotation marks")
@@ -106,6 +146,10 @@ def main():
         parser.error("--quiet-pauses must be 0 or more")
     if not 0 <= args.lift_ends <= 12:
         parser.error("--lift-ends must be from 0 to 12")
+    if not 1 <= args.stretch_ends <= 1.5:
+        parser.error("--stretch-ends must be from 1 to 1.5")
+    if args.tail and not 30 <= args.tail <= 80:
+        parser.error("--tail must be 0, or from 30 to 80")
     import onnxruntime as ort
     import soundfile
 
@@ -114,8 +158,9 @@ def main():
     options = ort.SessionOptions()
     options.intra_op_num_threads = args.threads
     options.inter_op_num_threads = 1
-    session = ort.InferenceSession(args.onnx, options, providers=["CPUExecutionProvider"])
-    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends)
+    session = open_model(args.onnx, options) if args.stretch_ends != 1 else ort.InferenceSession(
+        args.onnx, options, providers=["CPUExecutionProvider"])
+    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends, args.stretch_ends, args.tail)
     name = f"{book}-{number}" if book else "text"
     args.out.mkdir(parents=True, exist_ok=True)
     soundfile.write(args.out / f"{name}.wav", audio, RATE, subtype="PCM_16")

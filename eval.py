@@ -50,6 +50,7 @@ from huggingface_hub import hf_hub_download
 from whisper_normalizer.english import EnglishTextNormalizer
 
 import clips as T7
+import synth
 from hadith_tts import frontend, hadith
 
 WHISPER = ("Systran/faster-whisper-large-v3", "edaa852ec7e145841d8ffdb056a99866b5f0a478")
@@ -87,14 +88,18 @@ def fetch(repo, name, **kw):
     return hf_hub_download(repo[0], name, revision=repo[1], **kw)
 
 
-def synthesize(model, rows, voice):
+def synthesize(model, rows, voice, ends=None):
     ort.set_seed(0)
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
-    session = ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+    session = synth.open_model(model, options) if ends else ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
 
     def run(row):
+        if ends:
+            assert voice == 0, "--ends is for the voice of the model"
+            lift, stretch, tail = ends
+            return synth.room(synth.shaped(session, row["tokens"], row["stress"], 1.0, 0.0, lift, stretch)[0], tail)
         one = np.array([1.0], np.float32)
         audio, durations = session.run(["audio", "durations"], {
             "tokens": np.array([row["tokens"]], np.int64),
@@ -362,6 +367,8 @@ def main():
                         help="ClArTTS clips for --onnx and --clips; choose a model state on validation, report it on test")
     parser.add_argument("--device", default="cuda", choices=("cuda", "cpu"), help="for Whisper only")
     parser.add_argument("--speed", action="store_true", help="only the one-thread speed and the size of --onnx; needs a quiet computer")
+    parser.add_argument("--ends", type=float, nargs=3, metavar=("LIFT", "STRETCH", "TAIL"),
+                        help="--onnx with the stop processing of synth.py: --lift-ends, --stretch-ends and --tail (synth.py now: 8 1 44)")
     parser.add_argument("--lead", type=int, default=0, metavar="MS",
                         help="silence in milliseconds before each clip or part that the recogniser reads; the released values use 0")
     args = parser.parse_args()
@@ -409,6 +416,12 @@ def main():
         notes = [f"- The {len(T7.rows(split=args.split))} ClArTTS {args.split} clips that the data step accepted, at 24 kHz: {', '.join(f'`{label}`' for label, _ in T7.sources(args.clips))}."]
     else:
         name, jobs = "baseline", list(baseline_jobs())
+    if args.ends:
+        if not args.onnx:
+            parser.error("--ends goes with --onnx")
+        name += "-ends-" + "-".join(f"{value:g}" for value in args.ends)
+        notes.append("- `--ends {:g} {:g} {:g}`: the stop processing of `synth.py`: lift {:g} dB, last sound before a stop {:g} times longer, tail {:g} dB "
+                     "(the gain of the decay response; 0: none). The tail is added to each part alone. The released values use none.".format(*args.ends, *args.ends))
     if args.lead:
         name += f"-lead{args.lead}"
         notes.append(f"- `--lead {args.lead}`: {args.lead} ms of silence before each clip or part that the recogniser reads. The released values use 0 ms.")
@@ -417,7 +430,7 @@ def main():
     for label, lang, rows, model, voice in jobs:
         print(label, file=sys.stderr)
         if model:
-            clips, speed = synthesize(model, rows, voice)
+            clips, speed = synthesize(model, rows, voice, args.ends)
             params, megabytes = model_size(model)
             size = (f"{speed:.1f}x", f"{params:,}", f"{megabytes:.1f}")
         else:
@@ -432,7 +445,7 @@ def main():
             source, voice = [hashlib.sha256(parts[0][0].tobytes()).hexdigest() for parts in clips], 0
         keys = [
             [
-                hashlib.sha256(json.dumps([WHISPER[1], lang, source[n] if args.clips else source, voice, n, *tail] + ([args.lead] if args.lead else [])).encode()).hexdigest()
+                hashlib.sha256(json.dumps([WHISPER[1], lang, source[n] if args.clips else source, voice, n, *tail] + ([args.lead] if args.lead else []) + (["ends", *args.ends] if args.ends else [])).encode()).hexdigest()
                 for tail in ([(part["tokens"], k, args.device) for k, part in enumerate(r["parts"])] if "parts" in r else [(r.get("tokens"),)])
             ]
             for n, r in enumerate(rows)

@@ -34,7 +34,8 @@ import onnxruntime as ort
 import align
 import eval as E
 import quality as Q
-from synth import HOP, last_consonants, lifted
+import synth
+from synth import HOP, PAUSES, STOPS, last_consonants
 
 MEASURES = (("end", "Last consonant at the clip end, dB against the speech of the clip"),
             ("end half", "Its second half, dB"),
@@ -42,17 +43,31 @@ MEASURES = (("end", "Last consonant at the clip end, dB against the speech of th
             ("inner half", "Its second half, dB"),
             ("after", "The 3 frames after the last consonant of the clip, dB"),
             ("step", "Largest sample step after it, share of the largest step of the clip"),
+            ("stop frames", "Frames of the last sound of the clip, any sound"),
+            ("stop fade", "Its fade: last time at -6 dB to first time at -20 dB, ms"),
+            ("stop after", "The 3 frames after it, dB"),
             ("UTMOS", "UTMOS"))
 
 
-def model_clips(session, rows):
-    one = np.array([1.0], np.float32)
+def model_clips(session, rows, lift, stretch, tail):
     for row in rows:
-        tokens = np.array([row["tokens"]], np.int64)
-        audio, frames = session.run(["audio", "durations"], {
-            "tokens": tokens, "stress": np.array([row["stress"]], np.int64), "voice": np.array([0], np.int64),
-            "speed": one, "pitch_shift": one * 0, "pitch_range": one})
-        yield audio[0].astype(np.float64), tokens[0], frames[0]
+        audio, frames = synth.shaped(session, row["tokens"], row["stress"], 1.0, 0.0, lift, stretch)
+        yield synth.room(audio, tail).astype(np.float64), np.array(row["tokens"]), frames
+
+
+def stop(audio, frames, tokens, level):
+    last = [i for i, (sound, following) in enumerate(zip(tokens, tokens[1:])) if sound not in PAUSES and following in STOPS][-1]
+    end = int(np.sum(frames[:last + 1]))
+    power = Q.db(np.convolve(audio ** 2, np.ones(120) / 120, "same")) - level
+    after = power[(end - frames[last]) * HOP:]
+    loud = np.flatnonzero(after >= -6)
+    below = np.flatnonzero(after[loud[-1] if len(loud) else 0:] < -20)
+    found = {"stop frames": float(frames[last])}
+    if len(below):
+        found["stop fade"] = below[0] / (synth.RATE / 1000)
+    if len(audio) >= (end + 3) * HOP:
+        found["stop after"] = float(Q.db((audio[end * HOP:(end + 3) * HOP] ** 2).mean()) - level)
+    return found
 
 
 def measure(audio, frames, places, level):
@@ -72,44 +87,48 @@ def measure(audio, frames, places, level):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="The last consonant before a pause: the reader against the model, with and without --lift-ends.")
+    parser = argparse.ArgumentParser(description="The last sound before a stop: the reader against the model with the stop processing of synth.py.")
     parser.add_argument("--onnx", required=True)
-    parser.add_argument("--lift", type=float, nargs="+", default=[6.0, 8.0], metavar="DB")
+    parser.add_argument("--case", type=float, nargs=3, action="append", metavar=("LIFT", "STRETCH", "TAIL"),
+                        help="--lift-ends, --stretch-ends and --tail of synth.py; more than one is allowed (default: 8 1 0, 8 1.12 0 and 8 1.12 44)")
     parser.add_argument("--name", default="ends", help="name of the results file")
     parser.add_argument("--limit", type=int, help="first N clips only, to test the script")
     args = parser.parse_args()
+    cases = [(0.0, 1.0, 0.0)] + (args.case or [(8.0, 1.0, 0.0), (8.0, 1.12, 0.0), (8.0, 1.12, 44.0)])
     rows = align.jsonl(align.PASS2 / "test.jsonl")[:args.limit]
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     ort.set_seed(0)
-    session = ort.InferenceSession(args.onnx, options, providers=["CPUExecutionProvider"])
-    scorers, lifts = [Q.utmos()], [0.0] + args.lift
-    results = {name: [] for name in ["reader"] + [f"model, lift {lift:g} dB" for lift in lifts]}
-    for row, (wave, symbols, reader), (audio, tokens, frames) in zip(rows, Q.reader_clips(rows), model_clips(session, rows)):
+    session = synth.open_model(args.onnx, options)
+    scorers = [Q.utmos()]
+    names = ["model, none"] + [f"model, lift {lift:g}, x{stretch:g}, tail {tail:g}" for lift, stretch, tail in cases[1:]]
+    results = {name: [] for name in ["reader", *names]}
+    for row, (wave, symbols, reader), *made in zip(rows, Q.reader_clips(rows), *(model_clips(session, rows, *case) for case in cases)):
+        tokens, frames = made[0][1], made[0][2]
         places = [(sound, end + pause == frames.sum()) for sound, end, pause in last_consonants(tokens, frames)]
-        gains = [np.interp(np.arange(len(audio)), np.arange(frames.sum() + 1) * HOP, lifted(tokens, frames, lift)) for lift in lifts]
-        cases = [(wave, reader)] + [(audio * gain, frames.tolist()) for gain in gains]
-        for found, (sound, durations) in zip(results.values(), cases):
+        for found, (sound, durations) in zip(results.values(), [(wave, reader)] + [(audio, own.tolist()) for audio, _, own in made]):
             scored = Q.measure([(sound, symbols, durations)], scorers)[0]
-            found.append(measure(sound, durations, places, scored["level"]) | {"UTMOS": scored["UTMOS"]})
-    base, counts = results["model, lift 0 dB"], {key: sum(key in row for row in results["reader"]) for key in ("end", "inner")}
+            found.append(measure(sound, durations, places, scored["level"]) | stop(sound, np.array(durations), tokens, scored["level"])
+                         | {"UTMOS": scored["UTMOS"]})
+    base = results["model, none"]
     report = [
-        "# The last consonant before a pause",
+        "# The last sound before a stop",
         "",
-        f"The {len(rows)} ClArTTS test clips that the data step accepted. Mean ± 95% interval over the clips. The places are those that",
-        "`synth.py --lift-ends` changes: `b`, `d` or a voiceless consonant but `s`, `ʃ`, `sˤ`, that the model follows with a pause of 4 frames or more.",
-        f"{counts['end']} clips have such a consonant at the clip end, {counts['inner']} have one before a pause in the clip.",
+        f"The {len(rows)} ClArTTS test clips that the data step accepted. Mean ± 95% interval over the clips. The lift is for `b`, `d` or a voiceless",
+        "consonant but `s`, `ʃ`, `sˤ`, that the model follows with a pause of 4 frames or more"
+        f" ({sum('end' in row for row in results['reader'])} clips at the clip end, {sum('inner' in row for row in results['reader'])} before a pause in the clip).",
+        "The last three rows are for the last sound of the clip, of any class. Each case is `synth.py --lift-ends LIFT --stretch-ends X --tail DB`.",
         "",
         "| Measure | " + " | ".join(results) + " |",
         "| --- |" + " ---: |" * len(results),
         *(f"| {title} | " + " | ".join(Q.cell(found, key) for found in results.values()) + " |" for key, title in MEASURES),
         "",
-        *(f"- UTMOS, {name} minus lift 0 dB, same clips: {np.mean(change):+.3f} ± {1.96 * np.std(change, ddof=1) / np.sqrt(len(change)):.3f}."
+        *(f"- UTMOS, {name} minus model with none, same clips: {np.mean(change):+.3f} ± {1.96 * np.std(change, ddof=1) / np.sqrt(len(change)):.3f}."
           for name, change in ((name, [row["UTMOS"] for row in Q.difference(found, base, "UTMOS")]) for name, found in list(results.items())[2:])),
         f"- Reader: the audio of `{align.T7.name}` with the frames of its alignment. Model: its own frames. The levels are on the 24 kHz",
         "  audio; UTMOS is on 16 kHz audio with the speech at -23 dBFS, as in `quality.py`.",
-        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run ends.py --onnx {os.path.basename(args.onnx)} --lift "
-        + " ".join(f"{lift:g}" for lift in args.lift) + f" --name {args.name}`. CPU, 2 threads.",
+        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run ends.py --onnx {os.path.basename(args.onnx)}"
+        + "".join(" --case " + " ".join(f"{value:g}" for value in case) for case in args.case or []) + f" --name {args.name}`. CPU, 2 threads.",
         "",
     ]
     (E.ROOT / "results" / f"{args.name}.md").write_text("\n".join(report))

@@ -204,7 +204,10 @@ All numbers are machine measures. No person listened for them.
    but `s`, `ʃ`, `sˤ` is 4.7 dB below the reader, and 7.9 dB below in its second half
    (`results/ends.md`, 70 clips). From version 0.1.1 `synth.py` makes this consonant louder
    after the synthesis (`--lift-ends`, default 8 dB; with it the values are 2.6 and 3.0 dB).
-   The model file does not do this, and no listener has checked the result.
+   From version 0.1.2 `synth.py` also adds a short room decay after the speech (`--tail`,
+   `results/ends-0.1.2-tail.md`), because the sound of the model falls to near silence after a stop. The
+   model file does not do this, the last sound stays about 10% shorter than that of the reader,
+   and no listener has checked the result. The tail costs 0.0 to 0.3 points of word error rate in the 6 test rows (about 0.2 on the hadith set) and 0.02 of UTMOS, and it did not pass 1 of the 6 rows of the gate that was written before the measurement.
 5. **`x`, `ħ`, `sˤ`.** At step 45,000, 56% of their frames have a periodic part; the reader
    has 50%. This was not measured for the released state. The aligner is not sure of 10.5% of
    200 places in the released state and of 8.0% at step 45,000; the difference is not sure at
