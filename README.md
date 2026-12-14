@@ -86,6 +86,8 @@ vowel marks are those of [hadith-api](https://github.com/fawazahmed0/hadith-api)
   The files are `out/bukhari-1.wav` and `out/bukhari-1.json`.
 - **Options.** `--out <folder>` sets the folder of the two files. `--threads <n>` sets the CPU
   threads (default 1). `--quiet-pauses <dB>` makes the pauses of the model quieter.
+  `--lift-ends <dB>` sets how much louder `synth.py` makes the last consonant before a pause
+  (default 8; 0 gives the audio of version 0.1.0).
 - `synth.py` needs only the file `hadith-tts-0.1.onnx`. The file `hadith-tts-0.1.json` of the
   release describes the model for other programs; `synth.py` does not read it.
 
@@ -164,6 +166,9 @@ How each value is measured:
 - **Word times.** The share of the words whose start and end are both within 40 ms of a
   forced alignment of the same audio.
 
+The values are for the audio of the model with no lift of the last consonant
+(`--lift-ends 0`).
+
 On the test texts this version has more wrong characters than the last state of the first
 training (1.68% against 1.13%), and it is better on UTMOS (2.50 against 2.29). No person
 listened for these values. All results and their methods are in
@@ -210,6 +215,9 @@ and the measured limits of the model.
   printed text (for example at a comma in a chain of narrators), and where a pause is right
   in a long passage with no mark. The rule for the added pauses comes from one reader of
   prose.
+- **The end of a sentence.** The model makes the last consonant before a pause weaker than
+  the reader does. `synth.py` makes it louder (`--lift-ends`). The model file does not, and the
+  sound still stops faster than that of the reader.
 - **One voice, Arabic only.** There is no second voice and no recitation style.
 
 ## Disclaimer

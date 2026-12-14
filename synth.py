@@ -16,10 +16,31 @@ import numpy as np
 
 from hadith_tts.frontend import PAUSE_SYMBOLS, record
 from hadith_tts.hadith import BOOKS, load, source
-from hadith_tts.phones import BOS, EOS, SP, SYMBOL_TO_ID
+from hadith_tts.phones import ARABIC, BOS, EOS, SP, SYMBOL_TO_ID
 
 HOP, RATE = 256, 24000
 PAUSES = [SYMBOL_TO_ID[symbol] for symbol in (BOS, EOS, SP, *PAUSE_SYMBOLS)]
+LIFTED = [SYMBOL_TO_ID[phone.symbol] for phone in ARABIC
+          if phone.voiceless and phone.symbol not in ("s", "ʃ", "sˤ") or phone.symbol in ("b", "d")]
+LIFT_STOP, LIFT_HOLD, LIFT_FALL = 4, 6, 3
+
+
+def last_consonants(tokens, frames):
+    ends, sounds = frames.cumsum(), np.flatnonzero(~np.isin(tokens, PAUSES))
+    for sound, following in zip(sounds, np.r_[sounds[1:], len(tokens)]):
+        pause = ends[following - 1] - ends[sound]
+        if tokens[sound] in LIFTED and frames[sound] and pause >= LIFT_STOP:
+            yield sound, ends[sound], pause
+
+
+def lifted(tokens, frames, lift):
+    knots = np.zeros(frames.sum() + 1)
+    for sound, end, pause in last_consonants(tokens, frames):
+        hold = end + min(LIFT_HOLD, pause - LIFT_FALL)
+        knots[end - frames[sound]:end + 1] = np.linspace(0, lift, frames[sound] + 1)
+        knots[end:hold + 1] = lift
+        knots[hold:hold + LIFT_FALL + 1] = np.linspace(lift, 0, LIFT_FALL + 1)
+    return 10 ** (knots / 20)
 
 
 def find(first, number=None):
@@ -35,7 +56,7 @@ def find(first, number=None):
     return first, number, source(texts[0], (first, number))
 
 
-def speak(session, hadith, quiet=0.0, speed=1.0):
+def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0):
     parts = record(hadith)["parts"]
     if not parts:
         sys.exit("FAIL: the text has no sound")
@@ -49,7 +70,7 @@ def speak(session, hadith, quiet=0.0, speed=1.0):
         seconds += time.perf_counter() - start
         assert audio.shape[1] == frames.sum() * HOP, "the audio length is not the sum of the durations times 256"
         pause = np.r_[True, np.repeat(np.isin(tokens[0], PAUSES), frames[0]), True]
-        knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0)
+        knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens[0], frames[0], lift)
         gain = np.interp(np.arange(audio.shape[1]), np.arange(len(knots)) * HOP, knots)
         audios.append(audio[0] * gain.astype(np.float32))
         durations.append(frames[0].tolist())
@@ -73,6 +94,9 @@ def main():
                         help="the speed input of the model: each sound gets its frames divided by this (default 1; 0.9 is slower)")
     parser.add_argument("--quiet-pauses", type=float, default=0.0, metavar="DB",
                         help="make the pause frames of the model this many dB quieter (default 0: no change)")
+    parser.add_argument("--lift-ends", type=float, default=8.0, metavar="DB",
+                        help="make the last consonant before a pause louder, from 0 dB at its start to this many dB at its end; "
+                             "for b, d and the voiceless consonants but s, ʃ, sˤ (default 8; 0: no change)")
     args = parser.parse_args()
     if len(args.source) > 2:
         parser.error("give <book> <number>, or one text in quotation marks")
@@ -80,6 +104,8 @@ def main():
         parser.error("--speed must be from 0.25 to 4")
     if args.quiet_pauses < 0:
         parser.error("--quiet-pauses must be 0 or more")
+    if not 0 <= args.lift_ends <= 12:
+        parser.error("--lift-ends must be from 0 to 12")
     import onnxruntime as ort
     import soundfile
 
@@ -89,7 +115,7 @@ def main():
     options.intra_op_num_threads = args.threads
     options.inter_op_num_threads = 1
     session = ort.InferenceSession(args.onnx, options, providers=["CPUExecutionProvider"])
-    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed)
+    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends)
     name = f"{book}-{number}" if book else "text"
     args.out.mkdir(parents=True, exist_ok=True)
     soundfile.write(args.out / f"{name}.wav", audio, RATE, subtype="PCM_16")

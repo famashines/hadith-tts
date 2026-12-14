@@ -362,6 +362,8 @@ def main():
                         help="ClArTTS clips for --onnx and --clips; choose a model state on validation, report it on test")
     parser.add_argument("--device", default="cuda", choices=("cuda", "cpu"), help="for Whisper only")
     parser.add_argument("--speed", action="store_true", help="only the one-thread speed and the size of --onnx; needs a quiet computer")
+    parser.add_argument("--lead", type=int, default=0, metavar="MS",
+                        help="silence in milliseconds before each clip or part that the recogniser reads; the released values use 0")
     args = parser.parse_args()
     if (args.hadith or args.quick) and not args.onnx:
         parser.error("--hadith and --quick need --onnx")
@@ -370,6 +372,8 @@ def main():
         parser.error("--split validation goes with --onnx or --clips, without --hadith and --quick")
     if args.clips and (args.onnx or args.arabic_baseline):
         parser.error("--clips runs alone")
+    if args.lead < 0:
+        parser.error("--lead must be 0 or more")
 
     if args.speed:
         if not args.onnx:
@@ -405,6 +409,9 @@ def main():
         notes = [f"- The {len(T7.rows(split=args.split))} ClArTTS {args.split} clips that the data step accepted, at 24 kHz: {', '.join(f'`{label}`' for label, _ in T7.sources(args.clips))}."]
     else:
         name, jobs = "baseline", list(baseline_jobs())
+    if args.lead:
+        name += f"-lead{args.lead}"
+        notes.append(f"- `--lead {args.lead}`: {args.lead} ms of silence before each clip or part that the recogniser reads. The released values use 0 ms.")
 
     runs = []
     for label, lang, rows, model, voice in jobs:
@@ -425,7 +432,7 @@ def main():
             source, voice = [hashlib.sha256(parts[0][0].tobytes()).hexdigest() for parts in clips], 0
         keys = [
             [
-                hashlib.sha256(json.dumps([WHISPER[1], lang, source[n] if args.clips else source, voice, n, *tail]).encode()).hexdigest()
+                hashlib.sha256(json.dumps([WHISPER[1], lang, source[n] if args.clips else source, voice, n, *tail] + ([args.lead] if args.lead else [])).encode()).hexdigest()
                 for tail in ([(part["tokens"], k, args.device) for k, part in enumerate(r["parts"])] if "parts" in r else [(r.get("tokens"),)])
             ]
             for n, r in enumerate(rows)
@@ -440,7 +447,8 @@ def main():
     details, confusions, chains = [], [], []
     for label, lang, rows, clips, size, keys in runs:
         print(f"Whisper: {label}", file=sys.stderr)
-        heard = iter(transcribe(whisper, [clip for parts in clips for clip in parts], lang, [key for parts in keys for key in parts]))
+        heard = iter(transcribe(whisper, [(np.concatenate([np.zeros(rate * args.lead // 1000, np.float32), audio]), rate) for parts in clips for audio, rate in parts],
+                                lang, [key for parts in keys for key in parts]))
         hyps = [" ".join(next(heard) for _ in parts) for parts in clips]
         refs = [r.get("ref") or NORM[lang](r["text"]) for r in rows]
         normed = [NORM[lang](unicodedata.normalize("NFKC", h) if args.hadith else h) for h in hyps]

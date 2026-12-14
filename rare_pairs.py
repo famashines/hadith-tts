@@ -37,7 +37,7 @@ import align
 import eval as E
 import model
 import vowels as V
-from hadith_tts import frontend, phones
+from hadith_tts import frontend, hadith, phones
 
 import jiwer
 import numpy as np
@@ -51,6 +51,9 @@ CLASSES = (("`s ʃ f θ`", ("s", "ʃ", "f", "θ")), ("`h`", ("h",)), ("`x ħ sˤ
            ("long vowels", V.LONG), ("all other sounds", None))
 NAMED = frozenset(sound for _, sounds in CLASSES if sounds for sound in sounds)
 BREAKS = frozenset((",", ".", "?", "!", ";", ":", "<bos>", "<eos>"))
+T8B_PASS2 = E.CACHE / "t7-clartts-24k-hp70-afftdn20-low2000" / "pass2-newplan"
+LISTED_TRAINING = (628, 9, 8, 40, 41, 27, 11, 22, 50)
+NOT_NAMES = frozenset("بن ابن بنت عن أن أنه أنها عليه صلى وسلم رضى رضي عنه عنها عنهما النبي رسول الله ح من سمع يقول".split())
 
 
 def pairs(symbols):
@@ -68,6 +71,21 @@ def pairs(symbols):
 
 assert [(s, left, right) for _, s, left, right in pairs(["<bos>", "b", "<sp>", "n", ",", "a", "<eos>"])] == [
     ("b", None, ("b", "n")), ("n", ("b", "n"), None), ("a", None, None)]
+
+
+def word_pairs(words):
+    before = None
+    for i, (_, symbols) in enumerate(words):
+        for symbol in symbols:
+            if symbol in BREAKS:
+                before = None
+            elif symbol in phones.ARABIC_PHONES:
+                if before:
+                    yield i, (before, symbol)
+                before = symbol
+
+
+assert list(word_pairs([("x", ("b", "a")), (",", (",",)), ("y", ("n", "u", "m"))])) == [(0, ("b", "a")), (2, ("n", "u")), (2, ("u", "m"))]
 
 
 def sound_scores(table, symbols):
@@ -251,5 +269,116 @@ def main():
     print("\n".join(extra))
 
 
+def trained(folder):
+    return collections.Counter(left for row in align.jsonl(folder / "train.jsonl") for _, _, left, _ in pairs(row["symbols"].split()) if left)
+
+
+def is_name(word):
+    return word not in NOT_NAMES and not E.SAYING.fullmatch(word) and not E.PASSED_ON.fullmatch(word)
+
+
+def names():
+    t8, t8b = trained(align.PASS2), trained(T8B_PASS2)
+    assert tuple(t8[pair] for pair in LISTED) == LISTED_TRAINING, "the T8 training pairs differ from results/rare-pairs-step-27500.md"
+    unseen = lambda pair: not (t8[pair] or t8b[pair])
+    trained_words = {word for folder in (align.PASS2, T8B_PASS2) for row in align.jsonl(folder / "train.jsonl") for word in E.norm_ar(row["text"]).split()}
+    spoken_uses = spoken_new = 0
+    hadith_count = chains = parts = parts_unseen = 0
+    uses = {"chain": collections.Counter(), "body": collections.Counter()}
+    found = collections.defaultdict(lambda: [0, 0, collections.Counter(), collections.Counter()])
+    for _, _, text in hadith.rows():
+        hadith_count += 1
+        spoken, ends = [], []
+        for part in frontend.cut(text):
+            got = list(word_pairs(part.sounds.words))
+            assert [pair for _, pair in got] == [left for _, _, left, _ in pairs(part.sounds.symbols) if left]
+            place = {}
+            for i, (word, symbols) in enumerate(part.sounds.words):
+                if any(symbol in phones.ARABIC_PHONES for symbol in symbols):
+                    place[i] = len(spoken)
+                    spoken.append(word)
+            ends += [(place[i], pair) for i, pair in got]
+            parts += 1
+            parts_unseen += any(unseen(pair) for _, pair in got)
+        plain = [E.norm_ar(word) for word in spoken]
+        spoken_uses += len(plain)
+        spoken_new += sum(word not in trained_words for word in plain)
+        cut = E.chain_length(plain) or 0
+        chains += cut > 0
+        missing = collections.defaultdict(list)
+        for i, pair in ends:
+            if unseen(pair):
+                missing[i].append(pair)
+                uses["chain" if i < cut else "body"][pair] += 1
+        for i in range(cut):
+            if is_name(plain[i]):
+                row = found[plain[i]]
+                row[0] += 1
+                row[3][spoken[i]] += 1
+                if missing[i]:
+                    row[1] += 1
+                    row[2].update(missing[i])
+    rare = sorted(((word, row) for word, row in found.items() if row[1] or word not in trained_words), key=lambda item: (-item[1][0], item[0]))
+    new = [(word, row) for word, row in found.items() if word not in trained_words]
+    paired = [(word, row) for word, row in found.items() if row[1]]
+    show = lambda pair: " ".join(pair)
+    table = ["word\tuses in chains\tin the training text\tuses with an unseen pair\tunseen pairs\tmost frequent form"] + [
+        f"{word}\t{row[0]}\t{'yes' if word in trained_words else 'no'}\t{row[1]}\t{', '.join(f'{show(pair)} {n}' for pair, n in row[2].most_common())}\t{row[3].most_common(1)[0][0]}"
+        for word, row in rare]
+    (E.ROOT / "results" / "rare-names.tsv").write_text("\n".join(table) + "\n")
+    tokens = sum(row[0] for row in found.values())
+    new_tokens, paired_tokens = sum(row[0] for _, row in new), sum(row[1] for _, row in paired)
+    all_pairs = uses["chain"] + uses["body"]
+    report = [
+        "# Narrator names and sound pairs with no training example",
+        "",
+        f"All {hadith_count:,} hadith of the six books, cut as in real use (`frontend.cut()`): {parts:,} parts. A pair is two sounds in a row,",
+        "also across a word space, and not across a pause. A pair is unseen when the training clips of T8 and of T8b have no example of it.",
+        f"Training pairs: {len(t8):,} kinds (T8, `{align.PASS2.relative_to(E.CACHE)}`), {len(t8b):,} kinds (T8b, `{T8B_PASS2.relative_to(E.CACHE)}`).",
+        "",
+        "| Value | Count |",
+        "| --- | ---: |",
+        f"| Parts with one or more unseen pairs | {parts_unseen:,} of {parts:,} ({parts_unseen / parts:.1%}) |",
+        f"| Kinds of unseen pairs | {len(all_pairs)} |",
+        f"| Uses of unseen pairs, in chains / in bodies | {sum(uses['chain'].values()):,} / {sum(uses['body'].values()):,} |",
+        f"| Hadith with a chain boundary | {chains:,} of {hadith_count:,} |",
+        f"| Name words in the chains: kinds / uses | {len(found):,} / {tokens:,} |",
+        f"| Name words not in the training text: kinds / uses | {len(new):,} / {new_tokens:,} ({new_tokens / tokens:.1%} of the uses) |",
+        f"| Name words with an unseen pair: kinds / uses | {len(paired):,} / {paired_tokens:,} ({paired_tokens / tokens:.1%} of the uses) |",
+        f"| All spoken words not in the training text: uses | {spoken_new:,} of {spoken_uses:,} ({spoken_new / spoken_uses:.1%}) |",
+        "",
+        "- A name word is a word before the chain boundary of `eval.chain_length()` that is not a word of `NOT_NAMES`, of",
+        "  `eval.PASSED_ON` or of `eval.SAYING`. The word is without vowel marks. No reader has checked that each one is a name.",
+        "- A pair belongs to the word of its second sound. The pair into the first sound of a word comes from the word before.",
+        "- Words are compared without vowel marks, so a word in the training text can still have other vowels there.",
+        "- The full list: `results/rare-names.tsv`: each name word that is not in the training text or has an unseen pair, sorted by",
+        "  the uses in chains. It is the name set of version 0.2.",
+        "",
+        "## The unseen pairs",
+        "",
+        "| Pair | Uses | In chains | In bodies |",
+        "| --- | ---: | ---: | ---: |",
+        *(f"| `{show(pair)}` | {n:,} | {uses['chain'][pair]:,} | {uses['body'][pair]:,} |" for pair, n in all_pairs.most_common()),
+        "",
+        "## The 40 most used name words that are not in the training text",
+        "",
+        "| Word | Uses in chains | With an unseen pair |",
+        "| --- | ---: | ---: |",
+        *(f"| {word} | {row[0]:,} | {row[1]:,} |" for word, row in sorted(new, key=lambda item: (-item[1][0], item[0]))[:40]),
+        "",
+        "## The 20 name words with the most uses with an unseen pair",
+        "",
+        "| Word | Uses in chains | With an unseen pair | Unseen pairs |",
+        "| --- | ---: | ---: | --- |",
+        *(f"| {word} | {row[0]:,} | {row[1]:,} | {', '.join(f'`{show(pair)}` {n}' for pair, n in row[2].most_common())} |"
+          for word, row in sorted(paired, key=lambda item: (-item[1][1], item[0]))[:20]),
+        "",
+        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run rare_pairs.py names`.",
+        "",
+    ]
+    (E.ROOT / "results" / "rare-names.md").write_text("\n".join(report))
+    print("\n".join(report))
+
+
 if __name__ == "__main__":
-    main()
+    names() if sys.argv[1:] == ["names"] else main()

@@ -8,7 +8,7 @@ except ImportError:
 from hadith_tts.frontend import record
 from hadith_tts.hadith import source
 from hadith_tts.phones import SP, SYMBOL_TO_ID
-from synth import PAUSES, speak
+from synth import LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, PAUSES, speak
 
 
 FORCED = ("وَرَوَاهُ الزُّهْرِيُّ عَنْ عُبَيْدِ اللَّهِ بْنِ عَبْدِ اللَّهِ بْنِ عُتْبَةَ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم وَقَدْ رَوَاهُ أَبُو إِسْحَاقَ الْهَمْدَانِيُّ عَنْ سَعِيدِ بْنِ جُبَيْرٍ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم \u200f.\u200f ")
@@ -81,6 +81,26 @@ class Synth(unittest.TestCase):
             self.assertAlmostEqual(float(gain[pause].min()), 0.1, places=6)
             self.assertLess(float(gain[-1]), 0.11)
             self.assertLess(float(np.abs(np.diff(gain)).max()), 1 / 256)
+
+    def test_lift_ends(self):
+        hadith, session = source("قَالَ‏ النَّبِيُّ : ‏نَعَمْ . يَا رَسُولَ اللَّهِ ."), Session()
+        plain, result, seconds = speak(session, hadith, speed=0.5)
+        loud, same, seconds = speak(Session(), hadith, speed=0.5, lift=6)
+        self.assertEqual(result, same)
+        self.assertTrue(np.array_equal(plain, speak(Session(), hadith, speed=0.5, lift=0)[0]))
+        (tokens,), (frames,) = session.calls, session.frames
+        last = max(place for place, token in enumerate(tokens) if token not in PAUSES)
+        start, end = (int(frames[:place].sum()) * 256 for place in (last, last + 1))
+        gain = loud / plain
+        gain /= gain[0]
+        self.assertIn(tokens[last], LIFTED)
+        self.assertNotIn(tokens[tokens.index(SYMBOL_TO_ID[","]) - 1], LIFTED)
+        self.assertGreaterEqual(frames[tokens.index(SYMBOL_TO_ID[","])], LIFT_STOP)
+        self.assertTrue(np.allclose(gain[:start + 1], 1, atol=1e-6))
+        self.assertTrue((np.diff(gain[start:end + 1]) > 0).all())
+        self.assertAlmostEqual(float(gain[end]), 10 ** (6 / 20), places=5)
+        self.assertTrue(np.allclose(gain[end + (LIFT_HOLD + LIFT_FALL) * 256:], 1, atol=1e-6))
+        self.assertLess(float(np.abs(np.diff(gain)).max()), 1 / 256)
 
     def test_wrong_audio_length_stops(self):
         with self.assertRaises(AssertionError):

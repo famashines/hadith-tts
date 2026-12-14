@@ -199,7 +199,12 @@ All numbers are machine measures. No person listened for them.
 4. **The voiceless sounds are weaker than those of the reader.** Against the speech level of
    the clip (validation clips, `bands.py`, all bands), the released state is below the reader
    by 2.3 dB in `s`, 0.1 dB in `ʃ`, 4.2 dB in `θ`, 8.0 dB in `f` and 4.2 dB in the group
-   `x ħ sˤ`. At step 45,000 these were 4.6, 0.8, 5.1, 8.1 and 4.6 dB.
+   `x ħ sˤ`. At step 45,000 these were 4.6, 0.8, 5.1, 8.1 and 4.6 dB. Before a pause the last
+   consonant is weaker than this: at the end of a test clip, `b`, `d` or a voiceless consonant
+   but `s`, `ʃ`, `sˤ` is 4.7 dB below the reader, and 7.9 dB below in its second half
+   (`results/ends.md`, 70 clips). From version 0.1.1 `synth.py` makes this consonant louder
+   after the synthesis (`--lift-ends`, default 8 dB; with it the values are 2.6 and 3.0 dB).
+   The model file does not do this, and no listener has checked the result.
 5. **`x`, `ħ`, `sˤ`.** At step 45,000, 56% of their frames have a periodic part; the reader
    has 50%. This was not measured for the released state. The aligner is not sure of 10.5% of
    200 places in the released state and of 8.0% at step 45,000; the difference is not sure at
