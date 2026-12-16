@@ -51,14 +51,14 @@ EXTRACT = T7 / "extract"
 FEATURES = T7 / "features"
 TABLES = T7 / "tables"
 PASS1 = T7 / "pass1"
-PLAN = T7 / "pauses.jsonl"
+PLAN = T7 / os.environ.get("HADITH_TTS_PLAN", "pauses.jsonl")
 PASS2 = T7 / "pass2"
 LONG_PAUSE = 15
 MARGIN = {"end": 1.0, "pause": 1e-9}
 GATES = ()
 SEGMENTS = {}
 FRAME_MS = 256 / 24
-SPLITS = ("train", "validation", "test")
+SPLITS = tuple(os.environ.get("HADITH_TTS_SPLITS", "train validation test").split())
 WORKERS = int(os.environ.get("HADITH_TTS_WORKERS", 6))
 LABELS = {p.symbol: p.aligner for p in phones.ARABIC}
 LABEL = {symbol: labels[0] for symbol, labels in LABELS.items()}
@@ -313,8 +313,8 @@ def cut(text, boundaries):
 
 def segment_sounds(segments):
     sounds = []
-    for text, pausal in segments:
-        sounds += g2p(text, pausal=pausal) + [","]
+    for text, pausal, *mark in segments:
+        sounds += g2p(text, pausal=pausal) + (mark or [","])
     return sounds[:-1] + ["."]
 
 
@@ -503,7 +503,7 @@ def pauses():
     boundaries = sum(g2p(row["text"]).count(phones.SP) for _, row, _ in clips)
     print(f"clips {len(clips)}  with an inner pause {with_pause} ({with_pause / len(clips):.1%})  "
           f"word boundaries {boundaries}  with a pause {len(lengths)} ({len(lengths) / boundaries:.1%})")
-    print(f"length of the inner pauses, quantiles in ms: " + "  ".join(
+    print("length of the inner pauses, quantiles in ms: " + "  ".join(
         f"{q}%: {np.percentile(lengths, q) * FRAME_MS:.0f}" for q in (1, 5, 25, 50, 75, 90, 95, 99, 100)))
     step = 5
     bins = collections.Counter(min(frames // step, 40) for frames in lengths)
@@ -542,6 +542,8 @@ def pass2():
 if __name__ == "__main__":
     steps = {"labels": labels, "features": features, "pass1": pass1, "pauses": pauses, "pass2": pass2}
     if sys.argv[1:] and sys.argv[1].startswith("tiny_voca."):
+        if os.environ.get("HADITH_TTS_PLAN"):
+            SEGMENTS.update((row["text"], row["segments"]) for row in jsonl(PLAN))
         tiny(*sys.argv[1:])
     elif len(sys.argv) == 2 and sys.argv[1] in steps:
         steps[sys.argv[1]]()

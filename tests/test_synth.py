@@ -8,7 +8,7 @@ except ImportError:
 from hadith_tts.frontend import record
 from hadith_tts.hadith import source
 from hadith_tts.phones import SP, SYMBOL_TO_ID
-from synth import LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, PAUSES, STOPS, room, speak
+from synth import LIFT, LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, OWN_RISE, PAUSES, STOPS, lifted, room, speak
 
 
 FORCED = ("وَرَوَاهُ الزُّهْرِيُّ عَنْ عُبَيْدِ اللَّهِ بْنِ عَبْدِ اللَّهِ بْنِ عُتْبَةَ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم وَقَدْ رَوَاهُ أَبُو إِسْحَاقَ الْهَمْدَانِيُّ عَنْ سَعِيدِ بْنِ جُبَيْرٍ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم \u200f.\u200f ")
@@ -83,6 +83,20 @@ class Synth(unittest.TestCase):
             self.assertAlmostEqual(float(gain[pause].min()), 0.1, places=6)
             self.assertLess(float(gain[-1]), 0.11)
             self.assertLess(float(np.abs(np.diff(gain)).max()), 1 / 256)
+
+    def test_voice_1_has_its_own_lift(self):
+        def gain(sound, voice, frames=8, pause=12, after=()):
+            tokens = np.array([SYMBOL_TO_ID[symbol] for symbol in ("b", "i", sound, ".", *after)])
+            return 20 * np.log10(lifted(tokens, np.array([5, 7, frames, pause] + [2] * len(after)), LIFT, voice))
+
+        for sound, inside, end in (("t", 2, 3), ("b", 2, 3), ("n", 2, 5), ("r", 2, 5), ("ʕ", 2, 5), ("aː", 0, 2), ("s", 0, 0), ("sˤ", 0, 0)):
+            for top, after in ((end, ()), (inside, ("b", "i"))):
+                found = gain(sound, 1, after=after)
+                self.assertTrue(np.allclose(found[:13], 0) and np.allclose(found[20:], 0), sound)
+                self.assertTrue(np.allclose(found[12 + OWN_RISE:19], top), sound)
+                self.assertTrue(np.allclose(gain(sound, 0, after=after)[12:21], np.linspace(0, 8, 9) if sound in ("t", "b") else 0), sound)
+        self.assertAlmostEqual(float(gain("n", 1, frames=2)[13]), 5)
+        self.assertTrue(np.allclose(gain("n", 1, pause=LIFT_STOP - 1), 0))
 
     def test_lift_ends(self):
         hadith, session = source("قَالَ‏ النَّبِيُّ : ‏نَعَمْ . يَا رَسُولَ اللَّهِ ."), Session()

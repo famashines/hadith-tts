@@ -26,21 +26,29 @@ TAIL_SECONDS, TAIL_DECAY = 0.35, 0.3
 LIFTED = [SYMBOL_TO_ID[phone.symbol] for phone in ARABIC
           if phone.voiceless and phone.symbol not in ("s", "ʃ", "sˤ") or phone.symbol in ("b", "d")]
 LIFT_STOP, LIFT_HOLD, LIFT_FALL = 4, 6, 3
+LIFT, OWN_RISE = 8.0, 3
+OWN_LIFTS = {SYMBOL_TO_ID[phone.symbol]: (0.0, 2.0) if phone.kind == "vowel" else (2.0, 3.0) if SYMBOL_TO_ID[phone.symbol] in LIFTED else (2.0, 5.0)
+             for phone in ARABIC if phone.symbol not in ("s", "ʃ", "sˤ")}
 
 
-def last_consonants(tokens, frames):
+def last_consonants(tokens, frames, lifted=LIFTED):
     ends, sounds = frames.cumsum(), np.flatnonzero(~np.isin(tokens, PAUSES))
     for sound, following in zip(sounds, np.r_[sounds[1:], len(tokens)]):
         pause = ends[following - 1] - ends[sound]
-        if tokens[sound] in LIFTED and frames[sound] and pause >= LIFT_STOP:
+        if tokens[sound] in lifted and frames[sound] and pause >= LIFT_STOP:
             yield sound, ends[sound], pause
 
 
-def lifted(tokens, frames, lift):
+def lifted(tokens, frames, lift, voice=0):
     knots = np.zeros(frames.sum() + 1)
-    for sound, end, pause in last_consonants(tokens, frames):
+    for sound, end, pause in last_consonants(tokens, frames, OWN_LIFTS if voice else LIFTED):
+        size = frames[sound]
+        if voice:
+            top = lift / LIFT * OWN_LIFTS[tokens[sound]][int(end + pause == frames.sum())]
+            knots[end - size:end + 1] = np.interp(np.arange(size + 1), [0, min(OWN_RISE, size / 2), size * 3 / 4, size], [0, top, top, 0])
+            continue
         hold = end + min(LIFT_HOLD, pause - LIFT_FALL)
-        knots[end - frames[sound]:end + 1] = np.linspace(0, lift, frames[sound] + 1)
+        knots[end - size:end + 1] = np.linspace(0, lift, size + 1)
         knots[end:hold + 1] = lift
         knots[hold:hold + LIFT_FALL + 1] = np.linspace(lift, 0, LIFT_FALL + 1)
     return 10 ** (knots / 20)
@@ -76,14 +84,14 @@ def speeds(tokens, speed, stretch):
     return found
 
 
-def shaped(session, tokens, stress=None, speed=1.0, quiet=0.0, lift=0.0, stretch=1.0):
+def shaped(session, tokens, stress=None, speed=1.0, quiet=0.0, lift=0.0, stretch=1.0, voice=0):
     tokens, one = np.array([tokens], np.int64), np.array([1.0], np.float32)
     audio, frames = session.run(["audio", "durations"], {
         "tokens": tokens, "stress": np.zeros_like(tokens) if stress is None else np.array([stress], np.int64),
-        "voice": np.array([0], np.int64), "speed": speeds(tokens[0], speed, stretch), "pitch_shift": one * 0, "pitch_range": one})
+        "voice": np.array([voice], np.int64), "speed": speeds(tokens[0], speed, stretch), "pitch_shift": one * 0, "pitch_range": one})
     assert audio.shape[1] == frames.sum() * HOP, "the audio length is not the sum of the durations times 256"
     pause = np.r_[True, np.repeat(np.isin(tokens[0], PAUSES), frames[0]), True]
-    knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens[0], frames[0], lift)
+    knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens[0], frames[0], lift, voice)
     gain = np.interp(np.arange(audio.shape[1]), np.arange(len(knots)) * HOP, knots)
     return audio[0] * gain.astype(np.float32), frames[0]
 
@@ -97,14 +105,14 @@ def room(audio, tail):
     return np.fft.irfft(np.fft.rfft(audio, length) * np.fft.rfft(response, length), length)[:len(audio)].astype(np.float32)
 
 
-def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0):
+def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0, voice=0):
     parts = record(hadith)["parts"]
     if not parts:
         sys.exit("FAIL: the text has no sound")
     audios, durations, seconds = [], [], 0.0
     for part in parts:
         start = time.perf_counter()
-        audio, frames = shaped(session, part["tokens"], None, speed, quiet, lift, stretch)
+        audio, frames = shaped(session, part["tokens"], None, speed, quiet, lift, stretch, voice)
         seconds += time.perf_counter() - start
         audios.append(audio)
         durations.append(frames.tolist())
@@ -130,16 +138,21 @@ def main():
                         help="make the pause frames of the model this many dB quieter (default 0: no change)")
     parser.add_argument("--lift-ends", type=float, default=8.0, metavar="DB",
                         help="make the last consonant before a pause louder, from 0 dB at its start to this many dB at its end; "
-                             "for b, d and the voiceless consonants but s, ʃ, sˤ (default 8; 0: no change)")
+                             "for b, d and the voiceless consonants but s, ʃ, sˤ (default 8; 0: no change). "
+                             "Voice 1 has its own values at 8, for the middle of the sound: at the end of a part 3 dB for these sounds, 5 dB for "
+                             "the other consonants but s, ʃ, sˤ, and 2 dB for a vowel; at other pauses 2 dB for these consonants; another value scales them")
     parser.add_argument("--stretch-ends", type=float, default=1.0, metavar="FACTOR",
                         help="make the last sound before each stop this many times longer (default 1: no change; "
                              "1.12 makes the recogniser worse, see CHANGELOG.md)")
     parser.add_argument("--tail", type=float, default=44.0, metavar="DB",
                         help="add a short room decay of 300 ms: the gain of its response in dB, a larger value is quieter; "
                              "the full tail has about 17 dB less energy than the direct sound at 44 (default 44; 0: no tail)")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in the model (default 0)")
     args = parser.parse_args()
     if len(args.source) > 2:
         parser.error("give <book> <number>, or one text in quotation marks")
+    if args.voice < 0:
+        parser.error("--voice must be 0 or more")
     if not 0.25 <= args.speed <= 4:
         parser.error("--speed must be from 0.25 to 4")
     if args.quiet_pauses < 0:
@@ -160,7 +173,7 @@ def main():
     options.inter_op_num_threads = 1
     session = open_model(args.onnx, options) if args.stretch_ends != 1 else ort.InferenceSession(
         args.onnx, options, providers=["CPUExecutionProvider"])
-    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends, args.stretch_ends, args.tail)
+    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends, args.stretch_ends, args.tail, args.voice)
     name = f"{book}-{number}" if book else "text"
     args.out.mkdir(parents=True, exist_ok=True)
     soundfile.write(args.out / f"{name}.wav", audio, RATE, subtype="PCM_16")

@@ -158,7 +158,7 @@ def doubtful(values, limit=DOUBTFUL):
     return share(sum(value < limit for value in values), len(values))
 
 
-def check_model(path, name, limit, split, stops=None):
+def check_model(path, name, limit, split, stops=None, voice=0):
     torch.set_num_threads(2)
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
@@ -170,11 +170,11 @@ def check_model(path, name, limit, split, stops=None):
     def speak(symbols, stress):
         tokens = [phones.SYMBOL_TO_ID[symbol] for symbol in symbols]
         if stops:
-            audio, durations = synth.shaped(session, tokens, stress, 1.0, 0.0, stops[0], stops[1])
+            audio, durations = synth.shaped(session, tokens, stress, 1.0, 0.0, stops[0], stops[1], voice)
             return synth.room(audio, stops[2]), durations
         audio, durations = session.run(["audio", "durations"], {
             "tokens": np.array([tokens], np.int64), "stress": np.array([stress], np.int64),
-            "voice": np.array([0], np.int64), "speed": one, "pitch_shift": one * 0, "pitch_range": one})
+            "voice": np.array([voice], np.int64), "speed": one, "pitch_shift": one * 0, "pitch_range": one})
         assert audio.shape[1] == durations.sum() * 256
         return audio[0], durations[0]
 
@@ -233,7 +233,7 @@ def check_model(path, name, limit, split, stops=None):
         f"Median length that the model gives: `. <eos>` {np.median(ends) * frame:.0f} ms, `<bos>` {np.median(starts) * frame:.0f} ms. "
         "This is the pause at a part joint before any added silence, if these frames are silent.",
         "",
-        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run vowels.py --onnx {align.Path(path).name}{" --ends " + " ".join(f"{value:g}" for value in stops) if stops else ""} --name {name}`. CPU, 2 threads.",
+        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run vowels.py --onnx {align.Path(path).name}{" --ends " + " ".join(f"{value:g}" for value in stops) if stops else ""}{f' --voice {voice}' if voice else ''} --name {name}`. CPU, 2 threads.",
         "",
     ]
     (RESULTS / f"vowel-model-{name}.md").write_text("\n".join(report))
@@ -292,10 +292,11 @@ def main():
                         help="--onnx with the stop processing of synth.py: --lift-ends, --stretch-ends and --tail (synth.py now: 8 1 44)")
     parser.add_argument("--limit", type=int, help="first N clips only, to test the script")
     parser.add_argument("--split", default="test", choices=("test", "validation"), help="ClArTTS clips for --onnx and --clips")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in --onnx (default 0)")
     args = parser.parse_args()
     if args.onnx:
-        suffix = "-validation" if args.split != "test" else ""
-        return check_model(args.onnx, (args.name or align.Path(args.onnx).stem) + suffix, args.limit, args.split, args.ends)
+        suffix = (f"-voice{args.voice}" if args.voice else "") + ("-validation" if args.split != "test" else "")
+        return check_model(args.onnx, (args.name or align.Path(args.onnx).stem) + suffix, args.limit, args.split, args.ends, args.voice)
     if args.clips:
         return check_clips(args.clips, args.name or "clips", args.limit, args.split)
     started = time.time()

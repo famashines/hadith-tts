@@ -214,6 +214,7 @@ def main():
     parser.add_argument("--name", default="quality", help="name of the results file")
     parser.add_argument("--limit", type=int, help="first N clips only, to test the script")
     parser.add_argument("--split", default="test", choices=("test", "validation"), help="ClArTTS clips to measure")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in each --model (default 0)")
     args = parser.parse_args()
     torch.set_num_threads(2)
     STORE.mkdir(parents=True, exist_ok=True)
@@ -224,7 +225,7 @@ def main():
         by_text = {row["text"]: row for row in other_rows}
         sources.append(("tiny-voca-ar 7001", lambda: model_clips(other_path, [by_text[row["text"]] for row in rows])))
     sources += [(name, lambda folder=folder: folder_clips(folder, rows)) for name, folder in T7.sources(args.clips)]
-    sources += [(name, lambda path=path: model_clips(path, rows)) for name, path in T7.sources(args.model)]
+    sources += [(name, lambda path=path: model_clips(path, rows, args.voice)) for name, path in T7.sources(args.model)]
     scorers = [dnsmos(), utmos()]
     results = {}
     for name, clips in sources:

@@ -40,6 +40,7 @@ def main():
     parser = argparse.ArgumentParser(description="Length of the speech sounds of a model on hadith text, against the reader.")
     parser.add_argument("--onnx", required=True)
     parser.add_argument("--speed", type=float, nargs="+", default=[1.0, 0.95, 0.93, 0.92, 0.91, 0.9])
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in the model (default 0)")
     args = parser.parse_args()
     import onnxruntime as ort
 
@@ -67,7 +68,7 @@ def main():
             for symbols, tokens, stress in parts:
                 made = session.run(["durations"], {
                     "tokens": np.array([tokens], np.int64), "stress": np.array([stress], np.int64),
-                    "voice": np.array([0], np.int64), "speed": one * speed, "pitch_shift": one * 0, "pitch_range": one})[0][0]
+                    "voice": np.array([args.voice], np.int64), "speed": one * speed, "pitch_shift": one * 0, "pitch_range": one})[0][0]
                 for place, kind, indexes, symbol in D.units(symbols, made):
                     made_sum += sum(made[index] for index in indexes)
                     reader_sum += mean(symbol, kind, place)
