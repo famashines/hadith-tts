@@ -49,9 +49,9 @@ MEASURES = (("end", "Last consonant at the clip end, dB against the speech of th
             ("UTMOS", "UTMOS"))
 
 
-def model_clips(session, rows, lift, stretch, tail):
+def model_clips(session, rows, lift, stretch, tail, voice=0):
     for row in rows:
-        audio, frames = synth.shaped(session, row["tokens"], row["stress"], 1.0, 0.0, lift, stretch)
+        audio, frames = synth.shaped(session, row["tokens"], row["stress"], 1.0, 0.0, lift, stretch, voice)
         yield synth.room(audio, tail).astype(np.float64), np.array(row["tokens"]), frames
 
 
@@ -93,7 +93,9 @@ def main():
                         help="--lift-ends, --stretch-ends and --tail of synth.py; more than one is allowed (default: 8 1 0, 8 1.12 0 and 8 1.12 44)")
     parser.add_argument("--name", default="ends", help="name of the results file")
     parser.add_argument("--limit", type=int, help="first N clips only, to test the script")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in the model (default 0)")
     args = parser.parse_args()
+    args.name += f"-voice{args.voice}" if args.voice else ""
     cases = [(0.0, 1.0, 0.0)] + (args.case or [(8.0, 1.0, 0.0), (8.0, 1.12, 0.0), (8.0, 1.12, 44.0)])
     rows = align.jsonl(align.PASS2 / "test.jsonl")[:args.limit]
     options = ort.SessionOptions()
@@ -103,7 +105,7 @@ def main():
     scorers = [Q.utmos()]
     names = ["model, none"] + [f"model, lift {lift:g}, x{stretch:g}, tail {tail:g}" for lift, stretch, tail in cases[1:]]
     results = {name: [] for name in ["reader", *names]}
-    for row, (wave, symbols, reader), *made in zip(rows, Q.reader_clips(rows), *(model_clips(session, rows, *case) for case in cases)):
+    for row, (wave, symbols, reader), *made in zip(rows, Q.reader_clips(rows), *(model_clips(session, rows, *case, args.voice) for case in cases)):
         tokens, frames = made[0][1], made[0][2]
         places = [(sound, end + pause == frames.sum()) for sound, end, pause in last_consonants(tokens, frames)]
         for found, (sound, durations) in zip(results.values(), [(wave, reader)] + [(audio, own.tolist()) for audio, _, own in made]):
@@ -128,7 +130,7 @@ def main():
         f"- Reader: the audio of `{align.T7.name}` with the frames of its alignment. Model: its own frames. The levels are on the 24 kHz",
         "  audio; UTMOS is on 16 kHz audio with the speech at -23 dBFS, as in `quality.py`.",
         f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run ends.py --onnx {os.path.basename(args.onnx)}"
-        + "".join(" --case " + " ".join(f"{value:g}" for value in case) for case in args.case or []) + f" --name {args.name}`. CPU, 2 threads.",
+        + "".join(" --case " + " ".join(f"{value:g}" for value in case) for case in args.case or []) + (f" --voice {args.voice}" if args.voice else "") + f" --name {args.name}`. CPU, 2 threads.",
         "",
     ]
     (E.ROOT / "results" / f"{args.name}.md").write_text("\n".join(report))

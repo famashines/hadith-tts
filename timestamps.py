@@ -94,7 +94,7 @@ def our_rows():
             for row in E.clartts()[0] for part in E.front_row(row["text"])["parts"]]
 
 
-def measure(onnx=None, name=None):
+def measure(onnx=None, name=None, first=0):
     M.install()
     from tiny_voca import align
 
@@ -112,7 +112,7 @@ def measure(onnx=None, name=None):
     config = types.SimpleNamespace(hop=HOP, sample_rate=RATE)
     one = np.array([1.0], np.float32)
     found, failed = [], []
-    for voice, name in enumerate(voices):
+    for voice, name in enumerate(voices, first):
         for clip, row in enumerate(rows):
             audio, durations = session.run(["audio", "durations"], {
                 "tokens": np.array([row["tokens"]], np.int64), "stress": np.array([row["stress"]], np.int64),
@@ -184,9 +184,12 @@ def main():
     parser = argparse.ArgumentParser(description="Word times of the model against a forced alignment. No --onnx: tiny-voca-ar.")
     parser.add_argument("--onnx", help="our model, on the 205 ClArTTS test texts, one call for each part of the front end")
     parser.add_argument("--name", default="model", help="row name and results file name for --onnx")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in --onnx (default 0)")
     args = parser.parse_args()
+    if args.voice and not args.onnx:
+        parser.error("--voice goes with --onnx")
     torch.set_num_threads(THREADS)
-    found, failed = measure(args.onnx, args.name)
+    found, failed = measure(args.onnx, args.name, args.voice)
     out = E.ROOT / "results"
     stem = f"timestamps-{args.name}" if args.onnx else "timestamps"
     (out / f"{stem}-words.jsonl").write_text("".join(json.dumps(w) + "\n" for w in found))

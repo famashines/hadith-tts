@@ -38,6 +38,7 @@ ENGLISH_SHA256 = "2b1d2716dc80417786579ba04ac5a7854ab8fc7284bf94c75f3c08369bb3b8
 STEP0_SHA256 = "37f35d7bba3c07bddb1f68d7e9afcc7565d7660acca0612bb19addd193f248bd"
 CLARTTS = ("MBZUAI/ClArTTS", "2f6e820abba8b5168b346c43479a324d8d37e35a")
 SPEAKER = "clartts"
+VOICES = (SPEAKER, "b1")
 LOWEST_PITCH = 70.0
 ENGLISH_VOICE = "M2"
 MUTE = ("s", "ʃ", "f", "θ")
@@ -180,6 +181,33 @@ def mute(source, out, symbols):
     out.parent.mkdir(parents=True, exist_ok=True)
     atomic_save(state, out)
     print(f"PASS: {out} is {source} at step {state['step']} with no pulses in {' '.join(symbols)}")
+
+
+def voices(source, out):
+    import torch
+
+    install()
+    from tiny_voca import Config
+    from tiny_voca.train import TrainingSystem, atomic_save
+
+    if out.exists():
+        sys.exit(f"FAIL: {out} exists")
+    state = torch.load(source, map_location="cpu", weights_only=True)
+    if tuple(state["config"]["speakers"]) != (SPEAKER,):
+        sys.exit(f"FAIL: {source} has the voices {' '.join(state['config']['speakers'])}")
+    state["config"] = Config.from_dict({**state["config"], "speakers": VOICES}).to_dict()
+    system = TrainingSystem(Config.from_dict(state["config"]))
+    tables = {name: index for index, (name, _) in enumerate(system.named_parameters()) if name in ("model.voices.weight", "model.frame_voices.weight")}
+    assert len(tables) == 2
+    for name, index in tables.items():
+        moments = state["optimizer"]["state"][index]
+        for values, key in ((state["system"], name), (moments, "exp_avg"), (moments, "exp_avg_sq")):
+            assert values[key].shape[0] == 1
+            values[key] = values[key].repeat(len(VOICES), 1)
+    system.load_state_dict(state["system"])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    atomic_save(state, out)
+    print(f"PASS: {out} is {source} at step {state['step']} with the voices {' '.join(VOICES)}; each new voice is a copy of {SPEAKER}")
 
 
 def mute_check(model):
@@ -364,22 +392,23 @@ def check(checkpoint, onnx_path):
     if model.config.mute:
         mute_check(model)
     meta = json.loads(onnx_path.with_suffix(".json").read_text())
-    assert tuple(meta["symbols"]) == P.SYMBOLS and meta["voices"] == [SPEAKER] and meta["sample_rate"] == 24000
+    assert tuple(meta["symbols"]) == P.SYMBOLS and tuple(meta["voices"]) in ((SPEAKER,), VOICES) and meta["sample_rate"] == 24000
     session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
     one = np.array([1.0], np.float32)
 
-    def speak(sounds, speed=1.0):
+    def speak(sounds, speed=1.0, voice=0):
         tokens = [P.SYMBOL_TO_ID[s] for s in (P.BOS, *sounds, ".", P.EOS)]
         audio, durations = session.run(["audio", "durations"], {
-            "tokens": np.array([tokens], np.int64), "stress": np.zeros((1, len(tokens)), np.int64), "voice": np.array([0], np.int64),
+            "tokens": np.array([tokens], np.int64), "stress": np.zeros((1, len(tokens)), np.int64), "voice": np.array([voice], np.int64),
             "speed": one * speed, "pitch_shift": one * 0, "pitch_range": one})
         assert np.isfinite(audio).all() and durations.shape == (1, len(tokens)) and audio.shape[1] == durations.sum() * 256
         return audio[0], durations[0][1:-2]
 
     phones = [p.symbol for p in P.ARABIC]
-    audio, frames = speak(phones)
-    assert len(phones) == 35 and (frames >= 1).all() and np.abs(audio).max() > 0.01
-    print("each of the 35 Arabic sounds alone, frames:", " ".join(f"{p}={n}" for p, n in zip(phones, frames)))
+    for voice, speaker in reversed(list(enumerate(meta["voices"]))):
+        audio, frames = speak(phones, voice=voice)
+        assert len(phones) == 35 and (frames >= 1).all() and np.abs(audio).max() > 0.01
+        print(f"{speaker}: each of the 35 Arabic sounds alone, frames:", " ".join(f"{p}={n}" for p, n in zip(phones, frames)))
     slow, fast = (int(speak(phones, speed)[1].sum()) for speed in (0.8, 1.25))
     assert slow > frames.sum() > fast
     print(f"durations: one for each token, audio = sum x 256 samples; the 35 sounds at speed 0.8, 1, 1.25: {slow}, {frames.sum()}, {fast} frames")
@@ -522,6 +551,8 @@ def main():
         voicing(Path(sys.argv[2]) if len(sys.argv) > 2 else CACHE / "t7-clartts-24k-hp70")
     elif command == "mute":
         mute(Path(sys.argv[2]), Path(sys.argv[3]), tuple(sys.argv[4:]) or MUTE)
+    elif command == "voices":
+        voices(Path(sys.argv[2]), Path(sys.argv[3]))
     elif command == "check":
         check(*map(Path, sys.argv[2:4] or (out / "step0.pt", out / "step0.onnx")))
     elif command:
@@ -529,7 +560,7 @@ def main():
         sys.argv = sys.argv[1:]
         runpy.run_module(command, run_name="__main__", alter_sys=True)
     else:
-        sys.exit("usage: uv run model.py english | step0 | check [state onnx] | mute <state> <new state> [sounds] | labels | voicing [folder] | <module> <arguments>")
+        sys.exit("usage: uv run model.py english | step0 | check [state onnx] | mute <state> <new state> [sounds] | voices <state> <new state> | labels | voicing [folder] | <module> <arguments>")
 
 
 if __name__ == "__main__":

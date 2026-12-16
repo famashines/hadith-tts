@@ -1,6 +1,6 @@
 [project]
 name = "hadith-tts"
-version = "0.1.2"
+version = "0.2.0"
 description = "A small text-to-speech model for Classical Arabic hadith text, with the time of each word"
 readme = "README.md"
 requires-python = ">=3.10"

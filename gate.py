@@ -30,7 +30,6 @@ import hashlib
 import json
 import time
 
-import align
 import clips as T7
 import eval as E
 import quality as Q
@@ -49,9 +48,9 @@ KEYS = (("UTMOS", "UTMOS naturalness"), ("floor", "Pauses below speech, dB"), ("
 UTMOS_LIMIT, ALPHA = -0.03, 0.05
 
 
-def measure(path, scored=True):
+def measure(path, scored=True, voice=0):
     rows = T7.rows(split="validation")
-    spoken = list(Q.model_clips(path, rows))
+    spoken = list(Q.model_clips(path, rows, voice))
     print("synthesis done", flush=True)
     quality = Q.measure(spoken, [Q.dnsmos(), Q.utmos()]) if scored else []
     table = V.recogniser()
@@ -125,7 +124,7 @@ def verdict(fail, gain):
     return "FAIL" if fail else "pass, better" if gain else "pass"
 
 
-def compare(base, extra, found, name, against):
+def compare(base, extra, found, name, against, voice=0):
     assert found["clips"] == base["clips"], "the validation clips differ from the baseline"
     assert [sound for sound, _ in found["fricatives"]] == [sound for sound, _ in base["fricatives"]]
 
@@ -191,7 +190,7 @@ def compare(base, extra, found, name, against):
         mean, half = paired(key)
         lines.append(f"| {title} | {mean:+.3f} ± {half:.3f} |")
     lines += ["", "WER and CER: `uv run eval.py --split validation --onnx model.onnx --name NAME --device cuda`.", "",
-              f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run gate.py {name}=model.onnx`. CPU, 2 threads.",
+              f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run gate.py {name}=model.onnx{f' --voice {voice}' if voice else ''}`. CPU, 2 threads.",
               f"- Model SHA-256: `{found['model_sha256']}`.", ""]
     (E.ROOT / "results" / f"gate-{name}.md").write_text("\n".join(lines))
     print("\n".join(lines))
@@ -204,7 +203,10 @@ def main():
     parser.add_argument("--freeze-x", action="store_true", help="add the x ħ sˤ positions of the baseline model")
     parser.add_argument("--base", metavar="results/gate-NAME.json",
                         help="pair with a state that an earlier run measured, not with the frozen baseline")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in the model (default 0)")
     args = parser.parse_args()
+    if args.voice and (args.freeze or args.freeze_x):
+        parser.error("the frozen baseline is voice 0")
     torch.set_num_threads(2)
     Q.STORE.mkdir(parents=True, exist_ok=True)
     ((name, path),) = T7.sources([args.model])
@@ -221,11 +223,12 @@ def main():
         else:
             against = "results/gate-baseline.json"
             base, extra = json.loads(BASE.read_text()), json.loads(BACK_BASE.read_text())
-        found = measure(path)
+        found = measure(path, voice=args.voice)
+        name += f"-voice{args.voice}" if args.voice else ""
         saved = E.ROOT / "results" / f"gate-{name}.json"
         assert saved not in (BASE, BACK_BASE), f"{saved.name} is frozen"
         saved.write_text(json.dumps(found, ensure_ascii=False) + "\n")
-        compare(base, extra, found, name, against)
+        compare(base, extra, found, name, against, args.voice)
 
 
 if __name__ == "__main__":

@@ -97,9 +97,8 @@ def synthesize(model, rows, voice, ends=None):
 
     def run(row):
         if ends:
-            assert voice == 0, "--ends is for the voice of the model"
             lift, stretch, tail = ends
-            return synth.room(synth.shaped(session, row["tokens"], row["stress"], 1.0, 0.0, lift, stretch)[0], tail)
+            return synth.room(synth.shaped(session, row["tokens"], row["stress"], 1.0, 0.0, lift, stretch, voice)[0], tail)
         one = np.array([1.0], np.float32)
         audio, durations = session.run(["audio", "durations"], {
             "tokens": np.array([row["tokens"]], np.int64),
@@ -371,7 +370,10 @@ def main():
                         help="--onnx with the stop processing of synth.py: --lift-ends, --stretch-ends and --tail (synth.py now: 8 1 44)")
     parser.add_argument("--lead", type=int, default=0, metavar="MS",
                         help="silence in milliseconds before each clip or part that the recogniser reads; the released values use 0")
+    parser.add_argument("--voice", type=int, default=0, help="the number of the voice in --onnx (default 0)")
     args = parser.parse_args()
+    if args.voice and not args.onnx:
+        parser.error("--voice goes with --onnx")
     if (args.hadith or args.quick) and not args.onnx:
         parser.error("--hadith and --quick need --onnx")
 
@@ -385,7 +387,7 @@ def main():
     if args.speed:
         if not args.onnx:
             parser.error("--speed needs --onnx")
-        speed = synthesize(args.onnx, [front_row(r["text"]) for r in clartts()[0][:50]], 0)[1]
+        speed = synthesize(args.onnx, [front_row(r["text"]) for r in clartts()[0][:50]], args.voice)[1]
         params, megabytes = model_size(args.onnx)
         print(f"{speed:.1f}x real time on one CPU thread, {params:,} parameters, {megabytes:.1f} MB, load average {os.getloadavg()[0]:.1f}")
         return
@@ -394,14 +396,14 @@ def main():
     if args.arabic_baseline:
         name, (jobs, notes) = "arabic-baseline", arabic_jobs()
     elif args.onnx:
-        name = (args.name or Path(args.onnx).stem) + ("-hadith" if args.hadith else "") + ("-quick" if args.quick else "") + ("-validation" if args.split != "test" else "")
+        name = (args.name or Path(args.onnx).stem) + (f"-voice{args.voice}" if args.voice else "") + ("-hadith" if args.hadith else "") + ("-quick" if args.quick else "") + ("-validation" if args.split != "test" else "")
         if args.hadith:
             forms = [(name, hadith_rows())]
         else:
             texts = [r["text"] for r in (clartts()[0] if args.split == "test" else T7.rows(split=args.split))]
             forms = [(name, [front_row(t, most=0) for t in texts]), (f"{name}, as in real use", [front_row(t) for t in texts])]
         forms = [(label, rows[:50] if args.quick else rows) for label, rows in forms]
-        jobs = [(label, "ar", rows, args.onnx, 0) for label, rows in forms]
+        jobs = [(label, "ar", rows, args.onnx, args.voice) for label, rows in forms]
         notes = [f"- **Quick look, not a reported number:** only the first {len(forms[0][1])} texts."] if args.quick else []
         if not args.hadith:
             notes.append(f"- `{name}`: `cut(most=0)`, no added comma. `{name}, as in real use`: the default `cut()`.")
