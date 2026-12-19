@@ -4,6 +4,50 @@ All notable changes to this project are in this file. The form is that of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.3.0] - 2026-12-19
+
+The model file is new. Download `hadith-tts-0.3.0.onnx` (SHA-256
+`e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896`). It has the weights of version
+0.2.0, and its inputs and outputs are those of version 0.2.0. All values below are machine measures
+(`results/release-0.3.0.md`). No person listened for them.
+
+### Changed
+
+- Voice 1: each phrase gets a straight line of pitch, drawn at random for that phrase, added to the
+  pitch that the model predicts. Before, the pitch fell too far in each phrase, and each phrase had
+  the same melody. On 1,000 hadith that were not used before, paired against version 0.2.0:
+  - the fall of the pitch in a phrase is -2.37 semitones against -4.17 (the speech that voice 1
+    learned from: -2.74);
+  - the median correlation between the melodies of two phrases is 0.21 against 0.32;
+  - the machine score of naturalness (UTMOS) is 0.04 lower (2.54 against 2.58);
+  - the word error rates show no change larger than 0.13 points.
+- The draw comes from the sounds of the phrase, so the same text always gets the same melody. The
+  values of the line are in the new field `line` of `hadith-tts-0.3.0.json`.
+- Voice 0 is not changed. With the same noise its audio is equal to that of version 0.2.0.
+- `synth.py` gives both voices the same loudness, about -24 LUFS: a gain of +2.6 dB for voice 0 and
+  -9.9 dB for voice 1. Before, voice 1 was 11 dB louder and its files were at full scale.
+
+### Fixed
+
+- The front end reads a short vowel before a Form VIII verb after `و`, `ف` or `ل`: `فَاتَّخَذَ` is
+  `f a t t a x a ð`, not `f aː t t a x a ð`. This changes 357 uses of 98 word forms in 320 hadith.
+- A joining alef is only at the start of a word or after a prefix: `الطَّالْقَانِيُّ` has a long `aː`
+  (26 uses). The ت of an oath (`تَاللَّهِ`) is a prefix.
+- Ibn Majah 1106: a full stop inside the name of God is removed (`hadith_tts/corrections.tsv`).
+- `quality.py` writes the full command, with `--voice` and `--name`, into its results file.
+
+### Added
+
+- `evaluate.py`: a machine evaluation of the speech, with fixed text suites, independent
+  recognisers (Whisper hears each part of a text alone), gates and a fault register
+  (`evaluation/defects.json`). The gates of version 0.3.0 are in `results/gate-line-a.md`.
+- `pitch.py`: measures the pitch of each phrase, trains copies of the model with changed pitch
+  losses, and writes the model file with the line for each phrase (`pitch.py lined`, `pitch.py
+  release`). Changed loss weights gave no better model, and a test with two runs of the larger
+  model on the same text showed that most of the slope of a phrase is random.
+
 ## [0.2.0] - 2026-12-16
 
 The model file is new. Download `hadith-tts-0.2.0.onnx` (SHA-256

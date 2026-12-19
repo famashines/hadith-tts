@@ -3,7 +3,7 @@
 A small text-to-speech model for Classical Arabic hadith text. It makes a wave file and the
 time of each word, so that an app can highlight each word while its audio plays.
 
-- Version 0.2.0.
+- Version 0.3.0.
 - About 4.5 million parameters, one ONNX file of 21.4 MB.
 - It runs on a CPU with ONNX Runtime. It needs no GPU.
 - Two voices, 24 kHz: voice 0 (the default) learned from the recordings of a real reader, and
@@ -33,16 +33,16 @@ You need `git`, Python 3.10 or newer and [uv](https://docs.astral.sh/uv/).
    ```
 
 2. Get the model file. It is an asset of the release
-   [v0.2.0](https://github.com/famashines/hadith-tts/releases/tag/v0.2.0).
+   [v0.3.0](https://github.com/famashines/hadith-tts/releases/tag/v0.3.0).
 
    ```
-   curl -L -O https://github.com/famashines/hadith-tts/releases/download/v0.2.0/hadith-tts-0.2.0.onnx
+   curl -L -O https://github.com/famashines/hadith-tts/releases/download/v0.3.0/hadith-tts-0.3.0.onnx
    ```
 
-3. Check the SHA-256 of the file. The command must print `hadith-tts-0.2.0.onnx: OK`.
+3. Check the SHA-256 of the file. The command must print `hadith-tts-0.3.0.onnx: OK`.
 
    ```
-   echo "899c48d01103e3de24bca1a674d85a68f367de6255f4f1b47c9d910c6ff7180a  hadith-tts-0.2.0.onnx" | sha256sum -c
+   echo "e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896  hadith-tts-0.3.0.onnx" | sha256sum -c
    ```
 
    On macOS use `shasum -a 256 -c` in place of `sha256sum -c`. The release also has the file
@@ -52,7 +52,7 @@ You need `git`, Python 3.10 or newer and [uv](https://docs.astral.sh/uv/).
    and soundfile for this command.
 
    ```
-   uv run synth.py --onnx hadith-tts-0.2.0.onnx "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى" --out out
+   uv run synth.py --onnx hadith-tts-0.3.0.onnx "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى" --out out
    ```
 
    The command writes `out/text.wav` (24 kHz, 16 bit, one channel) and `out/text.json`, and it
@@ -82,7 +82,7 @@ vowel marks are those of [hadith-api](https://github.com/fawazahmed0/hadith-api)
   number in place of the text:
 
   ```
-  uv run synth.py --onnx hadith-tts-0.2.0.onnx bukhari 1 --voice 1 --out out
+  uv run synth.py --onnx hadith-tts-0.3.0.onnx bukhari 1 --voice 1 --out out
   ```
 
   The files are `out/bukhari-1.wav` and `out/bukhari-1.json`.
@@ -96,7 +96,10 @@ vowel marks are those of [hadith-api](https://github.com/fawazahmed0/hadith-api)
   the speech: the gain of the decay response in dB (default 44; a larger value is quieter; 0:
   off). `--stretch-ends <factor>` makes the last sound before each stop longer (default 1:
   off; it makes the recognition test worse).
-- `synth.py` needs only the file `hadith-tts-0.2.0.onnx`. The file `hadith-tts-0.2.0.json` of the
+- **Level.** `synth.py` gives both voices the same loudness, about -24 LUFS (ATSC A/85), with
+  a gain of +2.6 dB for voice 0 and -9.9 dB for voice 1. A file with a peak over full scale is
+  made quieter. The model file does not do this: its raw output of voice 1 can go over full scale.
+- `synth.py` needs only the file `hadith-tts-0.3.0.onnx`. The file `hadith-tts-0.3.0.json` of the
   release describes the model for other programs; `synth.py` does not read it.
 
 ### Speed
@@ -148,27 +151,34 @@ positions are the same in Python and in JavaScript.
 
 ## Benchmarks
 
-The released state is step 70,000 of the third training. The model file has about 4.5 million
-parameters and 21,372,646 bytes (21.4 MB).
+The released state is step 70,000 of the third training, with a pitch line for each phrase of
+voice 1 (see "How it works"). The model file has about 4.5 million parameters and 21,384,177
+bytes (21.4 MB). Voice 0 is the voice of version 0.2.0: with the same noise its audio is equal
+sample for sample.
 
-| Measure | Version 0.1 | 0.2.0, voice 0 | 0.2.0, voice 1 | Recordings of the reader |
+| Measure | Version 0.1 | 0.3.0, voice 0 | 0.3.0, voice 1 | Recordings of the reader |
 | ------- | ----------- | -------------- | -------------- | ------------------------ |
 | Word error rate (WER), test texts | 4.90% | 4.49% | 2.89% | 9.50% |
 | Character error rate (CER), test texts | 1.68% | 1.08% | 0.65% | 3.32% |
-| WER, 204 hadith | 4.10% | 3.76% | 2.44% | - |
-| UTMOS | 2.50 | 2.50 | 2.71 | 3.20 |
+| WER, 204 hadith | 4.10% | 3.76% | 2.46% | - |
+| UTMOS | 2.50 | 2.50 | 2.67 | 3.20 |
 | Doubtful vowels | 1.65% | 1.42% | 0.23% | 3.32% |
-| Word times within 40 ms | 98.0% | 99.5% | 99.2% | - |
+| Word times within 40 ms | 98.0% | 99.5% | 99.1% | - |
 
 Of the three model columns, voice 1 has the best value in each row but the word times, where
 voice 0 has it. In a paired comparison voice 0 makes fewer word errors than version 0.1 on the hadith
 set. Its error rates on the test texts and its naturalness show no clear change.
 
+Against version 0.2.0, voice 1 has the same error rates on the test texts, and UTMOS is 0.04
+lower (2.67 against 2.71). On 1,000 new hadith the fall of the pitch in a phrase is -2.37
+semitones against -4.17 (the speech that voice 1 learned from: -2.74).
+
 How each value is measured:
 
-- **Speed.** One CPU thread of a laptop processor makes 43 to 54 seconds of audio in one second,
-  with other programs in use. The file of version 0.1 gives 43 to 46 in the same run, and it
-  gave 67 on a quiet computer. The speed is not measured on a phone.
+- **Speed.** One CPU thread of a laptop processor makes 31 to 58 seconds of audio in one second,
+  with other programs in use. The file of version 0.2.0 gives 39 to 64 in the same runs. The
+  value follows the load of the computer more than the file. The speed is not measured on a
+  phone.
 - **WER and CER.** A speech recognition model (Whisper large-v3) hears the audio of 205 test
   texts that are not in the training, and its text is compared with the input text. The hadith
   set is 34 hadith from each of the six books, with their narrator chains. The same
@@ -186,9 +196,10 @@ The values are for the audio of the model with no processing at the stops
 (`--lift-ends 0 --tail 0`).
 
 Two runs of the same file do not give the same error rate, so a difference of some tenths of a
-point is not a proof. No person listened for these values. All results, with the paired
-comparison against version 0.1, are in
-[results/release-0.2.0.md](results/release-0.2.0.md).
+point is not a proof. No person listened for these values. The results of version 0.3.0, with
+the paired comparison against version 0.2.0, are in
+[results/release-0.3.0.md](results/release-0.3.0.md). The results of voice 0, with the paired
+comparison against version 0.1, are in [results/release-0.2.0.md](results/release-0.2.0.md).
 
 ## How it works
 
@@ -204,10 +215,15 @@ comparison against version 0.1, are in
    pulse source and a noise source. Voice 0 learned from ClArTTS: 10.4 hours of one reader of
    Classical Arabic. Voice 1 learned from 4.1 hours of hadith text that a larger speech model,
    [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2), said.
-4. **Word times.** The model gives the length of each sound in frames of 256 samples (10.67
+4. **The melody of voice 1.** The model gives one pitch for each sound. For voice 1 the file adds
+   a straight line of pitch to each phrase, from one pause mark to the next. Its slope is drawn
+   from the slopes of the speech that voice 1 learned from. The draw comes from the sounds of the
+   phrase: the same text always gets the same melody, and the phrases of a text get different
+   melodies. The file `hadith-tts-0.3.0.json` has the values in the field `line`.
+5. **Word times.** The model gives the length of each sound in frames of 256 samples (10.67
    ms). The sum of the lengths gives the start and the end of each word. No second model is
    necessary.
-5. **One file.** The parts are joined, with 220 ms of silence after a full stop.
+6. **One file.** The parts are joined, with 220 ms of silence after a full stop.
 
 [MODEL_CARD.md](MODEL_CARD.md) has the inputs and the outputs of the ONNX file, the training
 and the measured limits of the model.
@@ -217,14 +233,16 @@ of a person was given to the larger model. It can sound like a real person by ch
 
 ## Limits
 
-- **The two voices are below real recordings.** UTMOS gives 2.50 for voice 0, 2.71 for voice 1
-  and 3.20 for the recordings of the reader. Voice 1 is also far below the larger model that it
-  learned from (2.60 against 3.13 on the same texts).
+- **The two voices are below real recordings.** UTMOS gives 2.50 for voice 0, 2.67 for voice 1
+  and 3.20 for the recordings of the reader. In version 0.2.0 voice 1 was also far below the
+  larger model that it learned from (2.60 against 3.13 on the same texts).
+- **The melody of voice 1 is random.** A phrase can get a rising pitch where a reader falls. The
+  pitch line costs 0.04 of UTMOS. No person listened for this.
 - **The speed of the voice.** At speed 1 voice 0 says a long hadith 5 to 7% short, and voice 1
   is 9 to 12% slower than the reader of the training recordings (see "Speed").
-- **Narrator names.** In a test with 300 names that are not in the training, the recognition
-  model writes 6.4% of the names in another way for voice 1, and 13.5% for voice 0 (version 0.1:
-  13.8%). Thus the names are better with `--voice 1` only.
+- **Narrator names.** In a test of version 0.2.0 with 300 names that are not in the training,
+  the recognition model writes 6.4% of the names in another way for voice 1, and 13.5% for
+  voice 0 (version 0.1: 13.8%). Thus the names are better with `--voice 1` only.
 - **Vowels.** The vowels have machine checks only.
 - **Word times.** They agree with a forced alignment. No person checked them by ear.
 - **No listener test.** No person judged the voice for the values in "Benchmarks".
@@ -254,8 +272,9 @@ audio with a qualified reader or a reliable recording before you use it.
 ## Roadmap
 
 - Audio with word times for all hadith of the six books.
-- A voice that is nearer to a recording. Voice 1 closes only 20% of the UTMOS distance to the
-  larger model that it learned from, so a small model of this design can be at its limit.
+- A voice that is nearer to a recording. In version 0.2.0 voice 1 closed only 20% of the UTMOS
+  distance to the larger model that it learned from, so a small model of this design can be at
+  its limit.
 - Narrator names that are also better in voice 0.
 - Phrase endings with the full length of a reader, made by the model. A longer sound made by
   `synth.py` made the recognition test worse.

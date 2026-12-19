@@ -8,7 +8,7 @@ except ImportError:
 from hadith_tts.frontend import record
 from hadith_tts.hadith import source
 from hadith_tts.phones import SP, SYMBOL_TO_ID
-from synth import LIFT, LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, OWN_RISE, PAUSES, STOPS, lifted, room, speak
+from synth import LIFT, LIFT_FALL, LIFT_HOLD, LIFT_STOP, LIFTED, OWN_RISE, PAUSES, STOPS, levelled, lifted, room, speak
 
 
 FORCED = ("وَرَوَاهُ الزُّهْرِيُّ عَنْ عُبَيْدِ اللَّهِ بْنِ عَبْدِ اللَّهِ بْنِ عُتْبَةَ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم وَقَدْ رَوَاهُ أَبُو إِسْحَاقَ الْهَمْدَانِيُّ عَنْ سَعِيدِ بْنِ جُبَيْرٍ عَنِ ابْنِ عَبَّاسٍ عَنْ أُبَىِّ بْنِ كَعْبٍ عَنِ النَّبِيِّ صلى الله عليه وسلم \u200f.\u200f ")
@@ -146,6 +146,12 @@ class Synth(unittest.TestCase):
         self.assertTrue(np.allclose(tail[:100], 0, atol=1e-6))
         self.assertAlmostEqual(float(tail[100]), 1.0, places=5)
         self.assertAlmostEqual(float(10 * np.log10((tail[101:] ** 2).sum())), -16.9, delta=0.2)
+
+    def test_level_of_each_voice(self):
+        audio = np.full(10, 0.01, np.float32)
+        self.assertAlmostEqual(float(levelled(audio, 0)[0]), 0.01 * 10 ** (2.6 / 20), places=6)
+        self.assertAlmostEqual(float(levelled(audio, 1)[0]), 0.01 * 10 ** (-9.9 / 20), places=6)
+        self.assertAlmostEqual(float(np.abs(levelled(np.r_[audio, 2.0], 0)).max()), 0.99, places=6)
 
     def test_wrong_audio_length_stops(self):
         with self.assertRaises(AssertionError):
