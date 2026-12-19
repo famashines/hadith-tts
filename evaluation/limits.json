@@ -1,0 +1,10 @@
+{
+ "limits": {
+  "vowel": -2.26,
+  "length": -1.08,
+  "double": 2.46,
+  "contrast": 2.78
+ },
+ "rule": "the margin that 1% of the sounds of the ClArTTS test recordings are under",
+ "clips": 205
+}

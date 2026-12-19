@@ -265,7 +265,7 @@ def main():
         "  model design, trained by others on clean synthetic audio; its own front end.",
         f"- Scores are on 16 kHz audio with the speech at {LEVEL_DB:.0f} dBFS. Signal facts are on the 24 kHz audio, with the",
         "  pause and speech frames of the alignment (reader) or of the model's durations.",
-        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run quality.py --split {args.split} "
+        f"- Date: {time.strftime('%Y-%m-%d')}. Command: `uv run quality.py --split {args.split} --voice {args.voice} --name {args.name} "
         + " ".join([f"--model {name}={os.path.basename(path)}" for name, path in T7.sources(args.model)]
                    + [f"--clips '{name}={os.path.basename(path.rstrip('/'))}'" for name, path in T7.sources(args.clips)]) + "`. CPU, 2 threads.",
         "",

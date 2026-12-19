@@ -1,0 +1,613 @@
+[
+ {
+  "id": "QE-01",
+  "title": "Long a in Form VIII verbs after و, ف or ل",
+  "category": "text and front end",
+  "severity": "P0",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "front end (hadith_tts/frontend.py, joins)",
+  "status": "fixed, measured",
+  "description": "The joining alef of a Form VIII verb (اتَّخَذَ, اتَّقَى) is silent after the prefix, so the vowel of the prefix stays short: فَاتَّخَذَ is f a t t a x a ð. The front end gives f aː t t a x a ð, because `joins` accepts a sukun or a lam after the alef but not a doubled ت ط د ذ ث ظ ص ض.",
+  "values": "357 uses in 320 of 34,153 hadith, 98 different words. The independent reference (`evaluation/phonetics.py`) accepts only the short vowel. No other word of the six books changes with the repair. Measured on 46 changed hadith, voice 1: the vowel at the 51 changed places is 148 ms before and 96 ms after (short a 75 to 86 ms). The gate (against 3c6b434) passes all 34 rules (exit code 0). The phone recogniser hears no difference (new sounds fit better in 0 and 1 of 48 parts), so it cannot confirm the change.",
+  "sounds": "aː in place of a",
+  "words": "فَاتَّخَذَ, وَاتَّقُوا, لاَتَّخَذْتُ, فَاطَّلَعَ, وَادَّخِرُوا and 93 more",
+  "contexts": "after و, ف or ل, before a doubled ت ط د ذ ث ظ ص ض with no tanwin",
+  "samples": "results/evaluation/frontend.md lists each form; `evaluate.py repair` measures the hadith",
+  "cause": "A missing case in `frontend.joins`.",
+  "other": "None. A long vowel is wrong here in Classical Arabic.",
+  "experiment": "Ablation E: `evaluate.py repair <commit before the repair>`",
+  "correction": "Accept a shadda on these letters after a prefix, as `relative` already does for ذ and ت.",
+  "test": "tests/test_frontend.py, Form VIII cases and the real long vowels فَاذَّةً, وَادٍّ",
+  "command": "uv run evaluate.py repair 3c6b434 && uv run evaluate.py gate repair-before repair-after (the runs repair-before and repair-after now hold the QE-20 measurement)",
+  "measure": []
+ },
+ {
+  "id": "QE-02",
+  "title": "A full stop inside the name of God in the source text",
+  "category": "text",
+  "severity": "P0",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "source text (hadith-api)",
+  "status": "fixed: a row in hadith_tts/corrections.tsv",
+  "description": "Ibn Majah 1106 has وَيَذْكُرُ اللَّ.هَ in hadith-api. The front end makes a pause in the name and reads it as two parts. This is the only word of the six books with a full stop between two letters of one word (12 other full stops with no space are between two words).",
+  "values": "1 hadith; 48 places in the six books have a mark with no space between letters, 47 of them between two words",
+  "words": "اللَّ.هَ",
+  "samples": "ibnmajah 1106",
+  "cause": "A typing fault in the source.",
+  "other": "None.",
+  "experiment": "None needed.",
+  "correction": "A row in hadith_tts/corrections.tsv: يَذْكُرُ اللَّ.هَ becomes يَذْكُرُ اللَّهَ. Only the full stop is removed; no vowel mark changes.",
+  "test": "python3 -m hadith_tts.frontend (each correction row is used)",
+  "command": "see the scan in docs/evaluation.md",
+  "measure": []
+ },
+ {
+  "id": "QE-03",
+  "title": "Two editions give other vowels for 18% of the candidate hadith",
+  "category": "text",
+  "severity": "P0",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "source text",
+  "status": "decided: no change to the text",
+  "description": "Open-Hadith-Data and hadith-api give other vowels for one word or more in 468 hadith, and 74 more have a word with no marks. The model reads what the text gives, so a wrong mark in the source is a wrong word in the speech. A machine cannot choose between two readings.",
+  "values": "576 words with another reading in 178,561 compared words; 542 hadith in quarantine",
+  "words": "وَهْوَ/وَهُوَ, سَلِمَةَ/سَلَمَةَ, الْمُسَيَّبِ/الْمُسَيِّبِ, مَنْ/مِنْ",
+  "samples": "results/evaluation/corpus.md",
+  "cause": "Editions differ; some forms (وَهْوَ) are both correct.",
+  "other": "Part of the differences are two correct forms.",
+  "experiment": "None by machine.",
+  "correction": "No machine change. hadith-api stays the one source of the text, because a machine cannot choose between two readings and the task forbids silent changes to vowel marks. The 542 hadith stay out of the test suites; a person who knows the readings can check the list: the rows of tier quarantine in results/evaluation/corpus.tsv.",
+  "test": "The corpus build counts them each time.",
+  "command": "uv run evaluate.py corpus build",
+  "measure": []
+ },
+ {
+  "id": "QE-20",
+  "title": "Short a in الطَّالْقَانِيّ and in مَرْدَانْبَهْ",
+  "category": "text and front end",
+  "severity": "P0",
+  "confidence": "high",
+  "class": "Strongly supported by independent evaluators",
+  "layer": "front end (hadith_tts/frontend.py, joins)",
+  "status": "fixed, measured",
+  "description": "The front end read an alef inside a word as a joining alef when a consonant with sukun followed it, and gave a short a: الطَّالْقَانِيّ (25 uses) and مَرْدَانْبَهْ (1 use). The reference and a third front end give aː. The source also has أَنَّاللَّهِ (1 use), two words with no space.",
+  "values": "After the repair the front end agrees with the reference for 100.0000% of 2,313,735 words (1 old difference is left, فَقَالَ at a pause). Measured on 11 changed hadith, voice 1: the vowel at the 11 changed places is 80 ms before and 144 ms after. The phone recogniser prefers the new sounds in 11 of 11 parts (before: 0 of 11). Gate: no rule fails; 4 rules are not clear because 11 texts are few. FastConformer writes the name wrong in both versions.",
+  "sounds": "a in place of aː",
+  "words": "الطَّالْقَانِيُّ, مَرْدَانْبَهْ, أَنَّاللَّهِ",
+  "contexts": "an alef inside a word, before a consonant with sukun",
+  "samples": "results/evaluation/frontend.md",
+  "cause": "In `joins` only the Form VIII rule checked that only prefixes come before the alef.",
+  "other": "The usual reading of the name has a long vowel. The reference and the third front end have one person's knowledge behind them, but here the independent phone recogniser agrees.",
+  "experiment": "The same as QE-01: change, then `evaluate.py frontend` and `evaluate.py repair <commit>`.",
+  "correction": "A joining alef only at the start of a word, after و ف ب ك ل أ, or after the ت of an oath before a lam (تَاللَّهِ). A row in corrections.tsv splits أَنَّاللَّهِ.",
+  "test": "tests/test_frontend.py: الطَّالْقَانِيُّ, تَاللَّهِ, وَتَوَادِّهِمْ",
+  "command": "uv run evaluate.py repair ae2175e && uv run evaluate.py gate repair-before repair-after",
+  "measure": [
+   [
+    "vowel doubtful",
+    "repair-before",
+    "repair-after"
+   ],
+   [
+    "WER FastConformer",
+    "repair-before",
+    "repair-after"
+   ]
+  ]
+ },
+ {
+  "id": "QE-04",
+  "title": "ظ heard as ض",
+  "category": "pronunciation",
+  "severity": "P0",
+  "confidence": "low",
+  "class": "Supported by one evaluator",
+  "layer": "not known: model, recogniser or context",
+  "status": "open",
+  "description": "The independent phone recogniser hears ض for ظ in 18 of 100 places for voice 1 and 11 of 100 for voice 0. For other emphatic sounds the rate is 1 to 2%. The two word recognisers also write قارض for قارظ and القرضي for القرظي. In 7 of the 8 development places that fail for voice 1, voice 0 fails too.",
+  "values": "Voice 1: ðˤ 18%, dˤ 1.4%, tˤ 1.3%, sˤ 1.0%. The real reader with the same recogniser: 2 of 22 (9%); the other systems on the pilot texts: 3 of 40",
+  "sounds": "ðˤ",
+  "words": "قَارِظٍ, الْقُرَظِيِّ, الْحَنْظَلِيِّ, شِنْظِيرٍ",
+  "contexts": "mostly after n and in names",
+  "samples": "development, voice 1: muslim-3709 at 2.77 s, ibnmajah-1181 at 11.32 s, tirmidhi-881 at 18.30 s, abudawud-3733 at 8.09 s",
+  "cause": "Not known. The places that fail are mostly in names and after n, and they fail in both voices. Voice 0 learned from the reader, who has 848 uses of ظ, so few teacher clips (110 uses for voice 1) do not explain it alone.",
+  "other": "The recogniser confuses the two sounds also for the real reader (2 of 22 places). In many modern readings the two sounds are near. Only one independent evaluator.",
+  "experiment": "A suite of words with ظ and ض in the same carrier, both voices, the teacher and a second phone recogniser.",
+  "correction": "None before the experiment. If the carrier suite shows the fault in the model, more training clips with ظ.",
+  "test": "`sound rates` in the report; the gate `contrast doubtful`.",
+  "command": "uv run evaluate.py analyze --tier development",
+  "measure": []
+ },
+ {
+  "id": "QE-05",
+  "title": "Pitch falls too far in each phrase, low and irregular phrase ends",
+  "category": "voice and prosody",
+  "severity": "P1",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "pitch predictor (student)",
+  "status": "repaired in version 0.3.0, measured",
+  "description": "Voice 1 falls 4.1 semitones from the start to the end of a phrase (teacher clips 2.7, reader 2.6, voice 0 2.4). The last 150 ms of a phrase has pitch under 0.71 of the median in 22% of the frames (voice 0: 0.4%), and the pulses there are irregular (jitter 4.3% against 2.4% inside). Two pitch estimators agree, so this is not an estimator fault. The predicted pitch of the model itself is low at 30% of the phrase ends, and it never touches the 70 Hz limit.",
+  "values": "Model-part test, 42 held-out teacher clips: declination -2.7 (teacher) / -2.8 (student with teacher pitch) / -5.2 (student); low pitch at ends 16% / 17% / 27%. Pitch range 0.8 halves the low ends (22% to 9%) but flattens the voice. Post-processing does not cause it, but the lift of the last sounds adds 2.5 points (ablation A).",
+  "contexts": "end of each phrase, before a comma or a stop",
+  "samples": "tirmidhi 441, voice 1: 4.50 to 4.67 s, pitch 110 Hz to 66-73 Hz, next phrase starts at 145-165 Hz",
+  "cause": "One fault with QE-07. Most of the slope of a phrase changes with the seed of the teacher (same text, seeds 2 and 3: r 0.05), so no input can predict it. The student predicts the part it can (slope SD 2.47 against 4.11 st), and the spread terms of the training fill the size of the rest with one common, steep fall.",
+  "other": "The teacher also has some creak at ends (16%); a reader of hadith can end low. The decoder makes the irregular pulses from the low predicted pitch.",
+  "experiment": "Done: model-part test, ablations A and C. Training, docs/pitch.md: four arms of 2,500 steps from the released state. Smaller pitch_spread weight: fall -4.3 to -3.1 st, but the movement inside the phrase 1.9 to 1.5 st (flat). A fall term for each phrase: -3.8 st, no effect on new text. No candidate. Context test (pitch.py seeds, context): context explains R2 0.11 of the slope; the student already 0.20 on new text. A drawn slope for each phrase gives the fall and spread of the recording. Candidate 1 (line for each phrase in the export, no training): declination -4.12 to -2.40 st, low F0 at ends 0.216 to 0.158, same contour 0.32 to 0.20; first failed the gate on WER Whisper, which was noise of long-form Whisper (QE-22). With Whisper on each part all six rules pass; regression suite (1,000 texts): gate exit 0, declination -4.16 to -2.48 st, low F0 at ends 0.221 to 0.165, UTMOS -0.037. Final suite (1,000 texts, opened one time): gate exit 0, declination -4.17 to -2.37 st, low F0 at ends 0.222 to 0.159, UTMOS -0.039.",
+  "correction": "Version 0.3.0: a line drawn for each phrase of voice 1 in the export (pitch.py lined, release), slope mean +1.61, SD 2.67 st against the prediction. Loss weights and context do not repair it.",
+  "test": "Gates `low F0 at ends`, `phrase range st` and `jitter at ends`.",
+  "command": "uv run evaluate.py oracle",
+  "measure": [
+   [
+    "low F0 at ends",
+    "development-voice1",
+    "development-voice0",
+    "oracle-teacher",
+    "oracle-all-from-the-student"
+   ],
+   [
+    "declination st",
+    "development-voice1",
+    "oracle-teacher",
+    "oracle-teacher-timing-and-pitch",
+    "oracle-all-from-the-student"
+   ],
+   [
+    "jitter at ends",
+    "development-voice1",
+    "development-voice0"
+   ]
+  ]
+ },
+ {
+  "id": "QE-06",
+  "title": "Almost the same pause at each comma",
+  "category": "prosody",
+  "severity": "P1",
+  "confidence": "medium",
+  "class": "Directly measured",
+  "layer": "duration predictor (student)",
+  "status": "open",
+  "description": "The student gives each comma almost the same pause. On the same 42 teacher clips, the spread of comma pauses in one clip is 57.5 ms with the teacher timing and 21.9 ms with the student timing; the vowels also vary less (nPVI 32 against 37). The teacher training clips have comma pauses of 192 to 533 ms (5 to 95%); the student gives 299 to 384 ms on the development texts.",
+  "values": "Model-part test, 42 clips: comma spread 57.5 [29.8, 88.2] against 21.9 [15.7, 29.2] ms. The intervals almost touch, so the size is not sure. The 80 pilot texts: pause CV teacher 0.18, voice 1 0.07. On the development texts the two voices are near (spread 26.6 and 22.3 ms), because voice 0 has the same fault.",
+  "contexts": "all commas",
+  "samples": "tirmidhi 441: 4 pauses of 0.42 to 0.49 s",
+  "cause": "The duration predictor gives the mean length of the training labels; it has no input that tells one comma from another.",
+  "other": "A calm reading has regular pauses; the teacher still varies more.",
+  "experiment": "Done: model-part test. Next: input of the kind of boundary (end of a chain link, quotation) or a duration loss that keeps the spread.",
+  "correction": "Training change; speed, stop length and part length do not change it (ablations B and D).",
+  "test": "Gates `pause CV` and `comma pause spread ms`.",
+  "command": "uv run evaluate.py details",
+  "measure": [
+   [
+    "comma pause spread ms",
+    "oracle-teacher",
+    "oracle-all-from-the-student"
+   ],
+   [
+    "pause CV",
+    "reference-voxcpm2-vb1s2",
+    "reference-qaala-voice1"
+   ]
+  ]
+ },
+ {
+  "id": "QE-07",
+  "title": "Each phrase has the same melody",
+  "category": "prosody",
+  "severity": "P1",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "pitch predictor (student)",
+  "status": "repaired in version 0.3.0, measured",
+  "description": "The pitch curves of the phrases of one hadith are more alike for voice 1 than for any other speech here. With the teacher pitch the student is as varied as the teacher.",
+  "values": "Mean correlation of phrase curves: teacher 0.09, student with teacher pitch 0.13, student 0.38 (model-part test); development: voice 1 0.32, voice 0 0.15; reader 0.16",
+  "cause": "One fault with QE-05: the slope of a phrase in the teacher is mostly random (changes with the seed); the student gives each phrase the same mean slope, made steeper by the spread terms.",
+  "other": "Faster speech makes it worse (1.15: +0.07), slower speech a little better.",
+  "experiment": "Done: model-part test, ablation B; training, docs/pitch.md: no loss weight changes same contour (0.29 to 0.33 in all states). A drawn slope for each phrase gives 0.19 (recording 0.18). Candidate 1 (line for each phrase): same contour 0.32 to 0.20; accepted as a candidate (see QE-05); regression suite 0.325 to 0.212; final suite 0.324 to 0.207.",
+  "correction": "Version 0.3.0: the line for each phrase of QE-05.",
+  "test": "Gate `same contour`.",
+  "command": "uv run evaluate.py oracle",
+  "samples": "development-voice1, worst texts in the report",
+  "measure": [
+   [
+    "same contour",
+    "development-voice1",
+    "development-voice0",
+    "oracle-teacher",
+    "oracle-teacher-timing-and-pitch",
+    "oracle-all-from-the-student"
+   ]
+  ]
+ },
+ {
+  "id": "QE-08",
+  "title": "Too regular voice: the gap to the teacher stays with the teacher prosody",
+  "category": "voice quality",
+  "severity": "P1",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "student after the prosody values (text encoder, frame transformer and waveform part)",
+  "status": "open",
+  "description": "With the timing, pitch and energy of the teacher, the student still has UTMOS 2.52 against 3.13 for the teacher. CPP is 23.8 dB against 19.2 dB: the pulses are more regular than in real or teacher speech (a buzzy sound). The DNSMOS signal mark has the same order.",
+  "values": "UTMOS: teacher 3.13, student with all teacher values 2.52, student 2.60; CPP 19.2 / 23.8 / 23.4; reader CPP 18.2",
+  "cause": "Hypothesis: the waveform part makes a pulse train with little change from cycle to cycle (small model, 4.5 M parameters). The experiment changes only timing, pitch and energy, so it cannot separate the waveform part from the text encoder and the frame transformer.",
+  "other": "The decoder never got the recorded pitch of voice 1 in training, so the teacher-pitch columns are a little outside its training. UTMOS is not made for Arabic.",
+  "experiment": "Done: model-part test. Next: give the teacher spectrum to the waveform part alone (copy synthesis), then an aperiodic part or jitter in the pulse source, on a copy, with the gates.",
+  "correction": "Change of the waveform part; post-processing cannot repair it.",
+  "test": "Gates `UTMOS`, `CPP dB`, `HNR dB`.",
+  "command": "uv run evaluate.py oracle",
+  "samples": "the report page, pilot texts with the teacher and voice 1",
+  "measure": [
+   [
+    "UTMOS",
+    "oracle-teacher",
+    "oracle-teacher-timing-pitch-and-energy",
+    "oracle-all-from-the-student",
+    "development-voice1"
+   ],
+   [
+    "CPP dB",
+    "oracle-teacher",
+    "oracle-teacher-timing-pitch-and-energy",
+    "development-voice1",
+    "reference-reader"
+   ]
+  ]
+ },
+ {
+  "id": "QE-09",
+  "title": "Pitch jumps where a part is cut with no punctuation",
+  "category": "prosody",
+  "severity": "P1",
+  "confidence": "medium",
+  "class": "Directly measured",
+  "layer": "front end (cut) and pitch predictor",
+  "status": "open",
+  "description": "A long sentence is cut into parts at about 150 symbols. Each part starts again at a high pitch. At these joints the pitch moves 6.5 semitones (voice 0: 3.5), with a pause of 204 ms that the text does not ask for.",
+  "values": "joint F0 reset 6.45 st; cut pauses 204 ms; parts of 100 sounds: low F0 at ends +8 points; parts of 200 sounds: UTMOS -0.07",
+  "contexts": "forced cuts in long chains",
+  "cause": "Each part is synthesized alone.",
+  "other": "Some reset is normal after a pause.",
+  "experiment": "Done: ablation D. Next: a cut that keeps the pitch of the end of the part before (the model has no input for this).",
+  "correction": "Model input for the start pitch, or larger parts with a bigger model.",
+  "test": "Gate `joint F0 reset st`.",
+  "command": "uv run evaluate.py ablate --groups D",
+  "samples": "development-voice1, worst texts in the report",
+  "measure": [
+   [
+    "joint F0 reset st",
+    "development-voice1",
+    "development-voice0"
+   ],
+   [
+    "cut pause ms",
+    "development-voice1",
+    "development-voice0"
+   ]
+  ]
+ },
+ {
+  "id": "QE-10",
+  "title": "The raw model output goes over full scale",
+  "category": "engineering",
+  "severity": "P2",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "model output; synth.py hides it",
+  "status": "repaired in synth.py (fixed gain); the ONNX output is not changed",
+  "description": "The ONNX output of voice 1 has peaks over 1.0 (mean +0.9 dB over the development texts, up to +1.9 dB in Tirmidhi 3149). `synth.py` scales each file to 0.99, so its files do not clip, but a program that uses the ONNX file directly clips. The processed peak is -0.03 dBFS, so the site AAC files have little room (true peak -0.3 to -0.5 dBFS after coding).",
+  "values": "raw peak 0.90 dBFS (development); site AAC true peak -0.32 dBFS (Tirmidhi 441)",
+  "cause": "Voice 1 is 11 dB louder than voice 0 and has no level limit.",
+  "other": "None.",
+  "experiment": "None needed.",
+  "correction": "synth.py gives voice 1 a fixed gain of -9.9 dB before the peak check, so its files are at about -24 LUFS and the true peak is under -1 dBTP in all 300 development texts (largest -7.5 dBTP). The raw ONNX output still goes over full scale; README says so.",
+  "test": "Gate `raw peak dBFS`.",
+  "command": "uv run evaluate.py analyze --tier development --voice 1 --name level-voice1",
+  "samples": "tirmidhi 3149, bukhari 1",
+  "measure": [
+   [
+    "raw peak dBFS",
+    "development-voice1"
+   ],
+   [
+    "true peak dBFS",
+    "development-voice1",
+    "level-voice1"
+   ]
+  ]
+ },
+ {
+  "id": "QE-11",
+  "title": "The two voices differ by 11 dB in loudness",
+  "category": "engineering",
+  "severity": "P2",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "model output",
+  "status": "repaired in synth.py",
+  "description": "Voice 1 is -15.5 LUFS, voice 0 -26.7 LUFS. A listener who changes the voice hears a large jump.",
+  "values": "11.2 LU",
+  "cause": "The teacher audio is louder than the reader audio, and nothing sets one level.",
+  "other": "None.",
+  "experiment": "None needed.",
+  "correction": "One target of about -24 LUFS (ATSC A/85) for both voices: gain +2.6 dB for voice 0 and -9.9 dB for voice 1. Measured: voice 0 -24.07 LUFS (true peak <= -1 dBTP in 95.7% of texts), voice 1 -24.04 LUFS. The gains were set from the old development runs; the gain of voice 1 was corrected once (-8.4 to -9.9 dB) because the old files were also scaled by the peak check.",
+  "test": "Gate `LUFS` (kept within 1.5 LU).",
+  "command": "uv run evaluate.py compare development-voice0 development-voice1",
+  "samples": "any text",
+  "measure": [
+   [
+    "LUFS",
+    "development-voice1",
+    "development-voice0",
+    "level-voice1",
+    "level-voice0"
+   ]
+  ]
+ },
+ {
+  "id": "QE-12",
+  "title": "No difference between chain and main text",
+  "category": "prosody",
+  "severity": "P2",
+  "confidence": "medium",
+  "class": "Directly measured",
+  "layer": "model (no input for it)",
+  "status": "open",
+  "description": "The chain of narrators and the main text have the same pitch and the same speed of sounds; only the share of pauses differs, because the chain has more commas.",
+  "values": "Development, mean of each hadith, voice 1: pitch 3.58 st (chain) and 3.59 st (main text), spread 2.62 and 2.70 st, 12.5 and 13.1 sounds/s, pause share 0.17 and 0.07. Voice 0: 2.15 and 1.93 st, 14.9 and 15.1 sounds/s.",
+  "cause": "The model sees no marker of the chain.",
+  "other": "A plain reading is also correct.",
+  "experiment": "None yet.",
+  "correction": "If wanted: a marker in the input, with training.",
+  "test": "Report table.",
+  "command": "uv run evaluate.py details",
+  "samples": "development",
+  "measure": []
+ },
+ {
+  "id": "QE-13",
+  "title": "Weak last consonant",
+  "category": "voice quality",
+  "severity": "P2",
+  "confidence": "medium",
+  "class": "Previously documented",
+  "layer": "model; partly repaired by the lift in synth.py",
+  "status": "partly repaired (lift in synth.py)",
+  "description": "The last consonant before a pause is 17.1 dB under the speech before it with the default post-processing, and 18.8 dB with no post-processing. In the teacher clips it is 15.6 dB. The lift of the last sounds gives most of the gain (+1.4 dB); the room tail gives little (+0.2 dB). The lift also adds low pitch at the phrase ends (+2.5 points).",
+  "values": "Ablation A: raw -1.7 dB, without the lift -1.4 dB, without the tail -0.2 dB; low F0 at ends without the lift 19.4% against 21.8%",
+  "cause": "The model ends phrases softly.",
+  "other": "A real reader also ends softly.",
+  "experiment": "Done: ablation A.",
+  "correction": "Keep the lift; a model change only with QE-05.",
+  "test": "Gate `last consonant dB`.",
+  "command": "uv run evaluate.py ablate --groups A",
+  "samples": "results/ends.md",
+  "measure": [
+   [
+    "last consonant dB",
+    "development-voice1",
+    "ablation-A-raw",
+    "oracle-teacher"
+   ]
+  ]
+ },
+ {
+  "id": "QE-14",
+  "title": "Stress is not an input of the model",
+  "category": "prosody",
+  "severity": "P2",
+  "confidence": "medium",
+  "class": "Inconclusive",
+  "layer": "model input",
+  "status": "open",
+  "description": "No training clip has a stress label; the stress input is always 0. The model still makes the stressed vowel (rule of the heavy syllable near the end) higher than the other vowels, like the teacher. Wrong stress cannot be measured with no reference reading of the same words.",
+  "values": "Stressed / other vowels, development, voice 1: short 82/88 ms, +0.98/-1.07 st, +0.2/-1.1 dB; long 150/147 ms. Teacher clips, short: 85/88 ms, +1.11/-0.96 st, +0.2/-1.0 dB. The student copies the pitch rise of the teacher, but stressed short vowels are not longer.",
+  "cause": "The data has no stress label.",
+  "other": "The stress rule of the reference is a common rule, not the only one.",
+  "experiment": "Stress of the same words in the teacher clips against the student (report table).",
+  "correction": "None now.",
+  "test": "Report table.",
+  "command": "uv run evaluate.py details",
+  "samples": "development",
+  "measure": []
+ },
+ {
+  "id": "QE-15",
+  "title": "h heard as ħ in short test sentences",
+  "category": "pronunciation",
+  "severity": "P2",
+  "confidence": "low",
+  "class": "Inconclusive",
+  "layer": "model, voice 1",
+  "status": "open",
+  "description": "In 3 of 8 minimal pairs h and ħ, the audio of voice 1 fits ħ better. In running text the rate is 0.3% (6 of 3,397), voice 0 0%.",
+  "values": "6 of 3,397",
+  "sounds": "h",
+  "words": "هَرَمٌ, نَهْرٌ, أَهَلَّ",
+  "cause": "Not known.",
+  "other": "Small numbers; one evaluator.",
+  "experiment": "More minimal pairs.",
+  "correction": "None now.",
+  "test": "Minimal pairs table.",
+  "command": "uv run evaluate.py analyze --tier challenge",
+  "samples": "linguistic-c26-1, c28-1, c29-1",
+  "measure": [
+   [
+    "minimal pairs lost",
+    "challenge-voice1",
+    "challenge-voice0"
+   ]
+  ]
+ },
+ {
+  "id": "QE-16",
+  "title": "Short test sentences are spoken 3.5 semitones higher",
+  "category": "prosody",
+  "severity": "P2",
+  "confidence": "low",
+  "class": "Inconclusive",
+  "layer": "model, voice 1",
+  "status": "open",
+  "description": "Voice 1 speaks the three-word test sentences at 147 Hz, hadith at 120 Hz, names at 118 Hz. Voice 0 does not change. Short parts of hadith are only a little higher (130 Hz).",
+  "values": "F0 median challenge 147 Hz, development 120 Hz",
+  "cause": "Not known; the teacher clips have no such sentences.",
+  "other": "It may be natural for a short statement.",
+  "experiment": "The teacher with the same sentences.",
+  "correction": "None now.",
+  "test": "F0 median for each suite.",
+  "command": "uv run evaluate.py analyze --tier challenge",
+  "samples": "challenge-voice1",
+  "measure": [
+   [
+    "F0 median Hz",
+    "challenge-voice1",
+    "development-voice1"
+   ]
+  ]
+ },
+ {
+  "id": "QE-17",
+  "title": "False alarm: قَالَا heard as قَالَ",
+  "category": "evaluator",
+  "severity": "-",
+  "confidence": "high",
+  "class": "False positive",
+  "layer": "evaluator",
+  "status": "closed",
+  "description": "All three recognisers hear قَالَ for each of 21 uses of قَالَا, also for voice 0. The last vowel is 128 ms (other last aː 144 ms, short a 86 ms). When this vowel alone is made 1.5, 2 and 2.5 times longer, the phone recogniser still hears a short vowel; a short a made 2.5 times longer is still short for it. So the recogniser cannot judge this word.",
+  "values": "0 of 14 at each length",
+  "words": "قَالَا",
+  "cause": "The prior of the recognisers for the frequent قَالَ.",
+  "other": "None.",
+  "experiment": "Done (vowel stretch).",
+  "correction": "The checks leave out this word.",
+  "test": "-",
+  "command": "-",
+  "samples": "abudawud-3733, ibnmajah-125",
+  "measure": []
+ },
+ {
+  "id": "QE-18",
+  "title": "False alarm: words lost in long audio",
+  "category": "evaluator",
+  "severity": "-",
+  "confidence": "high",
+  "class": "False positive",
+  "layer": "evaluator",
+  "status": "closed",
+  "description": "Whisper loses 4.4% of the words of voice 1 on the development texts; FastConformer 0.15%. In 12 texts of 36 to 45 s Whisper loses 15 to 28 words and FastConformer 0 or 1. Whisper skips audio after a 30 s window.",
+  "values": "words lost: Whisper 0.0435, FastConformer 0.0015",
+  "cause": "Whisper long-form decoding.",
+  "other": "None.",
+  "experiment": "Done: the two recognisers compared.",
+  "correction": "Gates use FastConformer for lost words. Since QE-22 Whisper hears each part alone.",
+  "test": "-",
+  "command": "-",
+  "samples": "tirmidhi-330, abudawud-1270, nasai-1353",
+  "measure": [
+   [
+    "words lost Whisper",
+    "development-voice1"
+   ],
+   [
+    "words lost FastConformer",
+    "development-voice1"
+   ]
+  ]
+ },
+ {
+  "id": "QE-19",
+  "title": "Not found: drift in long readings, clipping, pitch at the 70 Hz limit, uneven speed",
+  "category": "checks with no fault",
+  "severity": "-",
+  "confidence": "medium",
+  "class": "False positive",
+  "layer": "-",
+  "status": "closed",
+  "description": "In 84 long hadith (mean 86 s) pitch, level and speed do not drift (pitch +0.15 st a minute, SD 0.42). No processed file clips. The predicted pitch never touches the 70 Hz limit. The low pitch at ends is real, not a pitch estimator fault (the two estimators agree on 92% of frames, octave errors 0.4%).",
+  "values": "see 'Drift in long readings' and the acoustic tables",
+  "cause": "-",
+  "other": "-",
+  "experiment": "Done.",
+  "correction": "-",
+  "test": "Gates keep them.",
+  "command": "uv run evaluate.py details",
+  "samples": "long suite",
+  "measure": [
+   [
+    "own F0 at the 70 Hz floor",
+    "development-voice1"
+   ],
+   [
+    "F0 octave errors",
+    "development-voice1"
+   ]
+  ]
+ },
+ {
+  "id": "QE-21",
+  "title": "The recognisers depend on the input level",
+  "category": "evaluator",
+  "severity": "-",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "evaluator (Whisper, FastConformer)",
+  "status": "open",
+  "description": "The audio of level-voice1 is the audio of development-voice1 times one number (largest difference 2e-6 after the scale), 8.5 dB quieter. FastConformer WER goes from 2.41% to 2.74% and name WER from 3.01% to 3.82%; Whisper from 6.75% to 7.06%. Voice 0, 2.6 dB louder, goes from 4.61% to 4.49%. The speech is the same, so this is a fault of the evaluators.",
+  "values": "FastConformer WER +0.33 points [+0.13, +0.52] for -8.5 dB; -0.12 points [-0.22, -0.01] for +2.6 dB",
+  "cause": "The recognisers are not level-invariant; quieter speech is recognised a little worse.",
+  "other": "None: the two audios are the same up to a scale.",
+  "experiment": "Done: development suite at two levels.",
+  "correction": "Normalise the loudness of the audio before the recognisers (one fixed level), then run the recognisers again on all runs. Until then, compare word error rates only between runs with the same level. The comparisons of voice 0 (-26.7 LUFS) and voice 1 (-15.5 LUFS) in the first run favour voice 1 a little.",
+  "test": "Gate a run against the same audio at another gain: no linguistic rule may move.",
+  "command": "uv run evaluate.py gate development-voice1 level-voice1",
+  "samples": "development",
+  "measure": [
+   [
+    "WER FastConformer",
+    "development-voice1",
+    "level-voice1",
+    "development-voice0",
+    "level-voice0"
+   ],
+   [
+    "WER names",
+    "development-voice1",
+    "level-voice1"
+   ]
+  ]
+ },
+ {
+  "id": "QE-22",
+  "title": "One run cannot resolve the Whisper WER margin",
+  "category": "evaluator",
+  "severity": "-",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "evaluator (Whisper)",
+  "status": "fixed",
+  "description": "Voice 0 of the line-a file has the same pitch, timing and weights as the released file; only the noise drawn inside the model file differs. Its Whisper WER interval is -0.38 to +1.02 points against a margin of 0.5. The two salts of the same line on voice 1 differ by 0.72 points. Whisper drops whole spans of words in a few texts, and which texts changes with small changes of the audio.",
+  "values": "lines-a-voice0 against level-voice0: +0.18 points [-0.38, +1.02]; lines-b-voice1 against lines-a-voice1: -0.72 points [-1.26, -0.18]",
+  "cause": "Long-form Whisper works in 30-second windows and drops spans of words near the window edge; the place moves with small changes of the audio. All 23 development texts with a change over 5 points are longer than 30 s. The same cause as QE-18.",
+  "other": "A real effect of the change on Whisper; FastConformer also separates the two salts (-0.17 points).",
+  "experiment": "Done: same line with two salts, voice 0 with only the noise changed (docs/pitch.md).",
+  "correction": "Done: Whisper hears each part of a text alone (each shorter than 30 s) and the texts are joined (evaluation/pipeline.py by_parts). Acceptance: the noise-only change gives +0.04 points [-0.07, +0.17]; the two salts differ by 0.03 points. Runs made before the change keep the long-form values: of the runs in this report, only regression-voice1 uses the new measure; the w2- runs of docs/pitch.md use it too.",
+  "test": "Two runs that differ only in the noise draw: the Whisper rule must pass.",
+  "command": "uv run evaluate.py gate w2-level-voice0 w2-lines-a-voice0",
+  "samples": "development",
+  "measure": [
+   [
+    "WER Whisper",
+    "level-voice0",
+    "lines-a-voice0",
+    "level-voice1",
+    "lines-a-voice1",
+    "lines-b-voice1"
+   ]
+  ]
+ }
+]

@@ -23,6 +23,7 @@ HOP, RATE = 256, 24000
 PAUSES = [SYMBOL_TO_ID[symbol] for symbol in (BOS, EOS, SP, *PAUSE_SYMBOLS)]
 STOPS = [SYMBOL_TO_ID[symbol] for symbol in (EOS, *PAUSE_SYMBOLS)]
 TAIL_SECONDS, TAIL_DECAY = 0.35, 0.3
+LEVEL = (2.6, -9.9)
 LIFTED = [SYMBOL_TO_ID[phone.symbol] for phone in ARABIC
           if phone.voiceless and phone.symbol not in ("s", "ʃ", "sˤ") or phone.symbol in ("b", "d")]
 LIFT_STOP, LIFT_HOLD, LIFT_FALL = 4, 6, 3
@@ -105,6 +106,11 @@ def room(audio, tail):
     return np.fft.irfft(np.fft.rfft(audio, length) * np.fft.rfft(response, length), length)[:len(audio)].astype(np.float32)
 
 
+def levelled(audio, voice):
+    audio = audio * 10 ** (LEVEL[voice] / 20)
+    return (audio * min(1.0, 0.99 / max(np.abs(audio).max(), 1e-9))).astype(np.float32)
+
+
 def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0, voice=0):
     parts = record(hadith)["parts"]
     if not parts:
@@ -120,8 +126,7 @@ def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0
     pieces = []
     for audio, part in zip(audios, result["parts"]):
         pieces += [audio, np.zeros(part["silence_samples"], np.float32)]
-    joined = room(np.concatenate(pieces), tail)
-    joined = (joined * min(1.0, 0.99 / max(np.abs(joined).max(), 1e-9))).astype(np.float32)
+    joined = levelled(room(np.concatenate(pieces), tail), voice)
     assert len(joined) == result["samples"], "the joined audio does not have the length of the timeline"
     return joined, result, seconds
 

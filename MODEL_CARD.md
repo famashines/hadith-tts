@@ -1,7 +1,8 @@
 # hadith-tts: model card
 
-Version 0.2.0 is step 70,000 of the third training. Version 0.1 was step 55,000 of the second
-training. Each number says for which state it is.
+Version 0.3.0 is the state of version 0.2.0 (step 70,000 of the third training) with a pitch line
+for each phrase of voice 1. Version 0.1 was step 55,000 of the second training. Each number says
+for which state it is.
 
 ## What the model is
 
@@ -27,13 +28,18 @@ an app can show each word while its audio plays.
 
 | File | Content |
 | ---- | ------- |
-| `hadith-tts-0.2.0.onnx` | The model, one file. Runs with ONNX Runtime on a CPU |
-| `hadith-tts-0.2.0.json` | Facts for the caller: `sample_rate` (24000), `hop` (256), `symbols` (the 90 symbols; the place in the list is the token number), `voices` (`["clartts", "b1"]`; the place in the list is the number of the voice), `max_tokens` (512), `max_frames` (3000), `step`, `frontend`, `frontend_fingerprint`, `inputs`, `outputs`, and for some states `mute` |
+| `hadith-tts-0.3.0.onnx` | The model, one file. Runs with ONNX Runtime on a CPU |
+| `hadith-tts-0.3.0.json` | Facts for the caller: `sample_rate` (24000), `hop` (256), `symbols` (the 90 symbols; the place in the list is the token number), `voices` (`["clartts", "b1"]`; the place in the list is the number of the voice), `max_tokens` (512), `max_frames` (3000), `step`, `frontend`, `frontend_fingerprint`, `inputs`, `outputs`, `line`, and for some states `mute` |
 
 `mute`, when it is there, is information only: a list of sounds (`s`, `ʃ`, `f`, `θ`) that this
 state makes with the noise source alone, with no pulses. The state was trained in this form and
 the rule is inside the ONNX file. The caller sets nothing. A file with no `mute` field makes
 these sounds with the two sources.
+
+`line` is information only: the pitch line of voice 1 (see "Version 0.3.0: the pitch line of
+voice 1"). `voice` is the voice that gets the line, `mean` and `sd` are the mean and the standard
+deviation of its slope in semitones over a phrase, and `salt` changes the draw. The line is inside
+the ONNX file. The caller sets nothing.
 
 ## Inputs and outputs
 
@@ -63,9 +69,10 @@ these sounds with the two sources.
   limits are 512 tokens and 3,000 frames (32 seconds). The quality for longer pieces is not
   known.
 - **The noise is made inside the file.** Two calls with the same input give audio that is not
-  equal sample for sample. The durations are equal.
+  equal sample for sample. The durations are equal. The pitch line of voice 1 comes from the
+  tokens, not from the noise: the same input gets the same line.
 - **One hadith as a wave file with its word times:**
-  `uv run synth.py --onnx hadith-tts-0.2.0.onnx <book> <number> --out <folder>` (see `README.md`;
+  `uv run synth.py --onnx hadith-tts-0.3.0.onnx <book> <number> --out <folder>` (see `README.md`;
   `--voice 1` for the second voice).
   `synth.py` holds the front end, so its input is text.
 
@@ -74,8 +81,8 @@ these sounds with the two sources.
 | | Value | Target |
 | --- | --- | --- |
 | Parameters | 4,539,979 | about 5 million |
-| ONNX file | 21.4 MB (21,372,646 bytes) | under 25 MB |
-| Speed, one CPU thread | 43 to 54 times real time on a laptop processor (Intel i7-9750H) with other programs in use. The file of version 0.1 gives 43 to 46 in the same run, and it gave 67 with no other job running | 30 times real time or more |
+| ONNX file | 21.4 MB (21,384,177 bytes) | under 25 MB |
+| Speed, one CPU thread | 31 to 58 times real time on a laptop processor (Intel i7-9750H) with other programs in use. The file of version 0.2.0 gives 39 to 64 in the same runs; the value follows the load of the computer more than the file | 30 times real time or more |
 | Speed on a phone processor | Not measured | |
 
 ## Training
@@ -122,12 +129,35 @@ not in the training.
 - The 204 hadith of the test set, the validation and test sentences of ClArTTS, and 300 narrator
   names are not in the training text of voice 1.
 
+**Version 0.3.0: the pitch line of voice 1.** No new training. The file is the export of step
+70,000 with one addition after the pitch predictor, for voice 1 only (`pitch.py lined`).
+
+- The problem: in version 0.2.0 the pitch of voice 1 falls too far in each phrase (-4.17
+  semitones; the speech that voice 1 learned from: -2.74), and the phrases of a text have the
+  same melody. Two runs of VoxCPM2 on the same text gave phrase slopes with a correlation of
+  0.05, so most of the slope is random. The small model learned only the part that it can
+  predict.
+- Copies of the model that were trained with changed pitch losses gave no better state, and a
+  test showed that the place, the length and the stop of a phrase predict less of its slope
+  than the model already does.
+- The addition: a straight line in semitones over the voiced frames of each phrase (from one
+  pause mark to the next), with its centre at the middle of the phrase. Phrases with fewer than
+  30 voiced frames get no line. The slope is drawn from a normal distribution with a mean of
+  +1.61 and a standard deviation of 2.67 semitones over the phrase: the slopes of the training
+  speech of voice 1, measured against the prediction of the model. The draw comes from the tokens
+  of the phrase.
+- The selection: the rules were written before each result. The candidate passed them on 300
+  development texts (voice 0 and voice 1), on the 1,000 hadith of the regression suite, and on
+  1,000 hadith of the final suite that were opened one time for this release
+  (`results/gate-line-a.md`).
+
 **The released state.**
 
 | | Value |
 | --- | --- |
 | Training and step | Third training, step 70,000 |
-| File name, size in bytes, SHA-256 | `hadith-tts-0.2.0.onnx`, 21,372,646 bytes, `899c48d01103e3de24bca1a674d85a68f367de6255f4f1b47c9d910c6ff7180a` |
+| File name, size in bytes, SHA-256 | `hadith-tts-0.3.0.onnx`, 21,384,177 bytes, `e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896` |
+| Pitch line | Voice 1: slope mean +1.61, standard deviation 2.67 semitones over a phrase (`line` field) |
 | `mute` field | `s ʃ f θ` |
 | Recommended `speed` for hadith text | Voice 0: 0.93 for a long hadith, 1 for a short one. Voice 1: 1 (see limit 6) |
 
@@ -161,6 +191,22 @@ points of step 55,000 were read by hand, and the second is a deviation from the 
 
 All numbers are machine measures. No person listened for them.
 
+**Version 0.3.0 against version 0.2.0**, voice 1, on 1,000 hadith of the six books that were not
+used before this release, at the level and with the end processing of `synth.py`. Each difference
+is paired text by text, with a 95% interval (`results/release-0.3.0.md`). Voice 0 is not changed:
+with the same noise its audio is equal to that of version 0.2.0.
+
+| Measure | 0.2.0 | 0.3.0 | Difference |
+| ------- | ----- | ----- | ---------- |
+| Fall of the pitch in a phrase, semitones (the speech that voice 1 learned from: -2.74) | -4.17 | -2.37 | +1.80 [+1.71, +1.89] |
+| Median correlation between the melodies of two phrases of a text | 0.324 | 0.207 | -0.117 [-0.123, -0.112] |
+| Share of very low pitch at phrase ends | 0.222 | 0.159 | -0.064 [-0.068, -0.060] |
+| Spread of the pitch, semitones | 2.79 | 2.69 | -0.10 [-0.11, -0.09] |
+| Word error rate (Whisper large-v3, each part alone) | 2.58% | 2.62% | +0.04 [-0.01, +0.10] points |
+| Word error rate (FastConformer) | 2.98% | 3.04% | +0.07 [+0.00, +0.14] points |
+| Word error rate of the narrator names | 4.18% | 4.31% | +0.13 [-0.03, +0.31] points |
+| UTMOS | 2.583 | 2.544 | -0.039 [-0.041, -0.037] |
+
 **Version 0.2.0 against version 0.1.** Both files say the same texts in one run, and each
 difference is paired text by text, with a 95% interval (`results/task5-final-arm-2-step-70000.md`):
 
@@ -174,18 +220,19 @@ difference is paired text by text, with a 95% interval (`results/task5-final-arm
 | Word error rate, 204 hadith | 4.04% | 3.64%: better (-0.40 ± 0.31) | 2.44%: better (-1.60 ± 0.34) |
 | Names that the recogniser writes in another way (564 places, 300 names not in the training) | 13.8% | 13.5%: no clear change (-0.4 ± 2.3) | 6.4%: better (-7.4 ± 3.1) |
 
-**The benchmarks of version 0.2.0.** The methods are those of the test table of version 0.1 below.
+**The benchmarks of version 0.3.0.** The methods are those of the test table of version 0.1 below.
 The noise inside the model is new in each call, so the error rates are not equal to those of the
-paired run above:
+paired runs above. Voice 0 has the values of version 0.2.0. For voice 1, version 0.2.0 had 2.44%
+on the hadith (body 2.17%), UTMOS 2.71 and 99.2% of the word times; the other values are equal:
 
 | Measure | Voice 0 | Voice 1 | The real recordings of the reader |
 | ------- | ------- | ------- | --------------------------------- |
 | Word error rate, 205 test texts, no added commas | 4.49% | 2.89% | 9.50% |
 | Character error rate, the same | 1.08% | 0.65% | 3.32% |
-| Word error rate on 204 hadith (12,887 words) | 3.76%; narrator chains 4.47%, body 3.23% | 2.44%; narrator chains 2.75%, body 2.17% | no recording |
-| UTMOS (203 test clips) | 2.50 ± 0.03 | 2.71 ± 0.03 | 3.20 ± 0.05 |
+| Word error rate on 204 hadith (12,887 words) | 3.76%; narrator chains 4.47%, body 3.23% | 2.46%; narrator chains 2.75%, body 2.21% | no recording |
+| UTMOS (203 test clips) | 2.50 ± 0.03 | 2.67 ± 0.03 | 3.20 ± 0.05 |
 | Vowels that the aligner is not sure of (4,429 vowels) | 1.42% | 0.23% | 3.32% |
-| Words with start and end within 40 ms of a forced alignment (1,694 words) | 99.5% | 99.2% | - |
+| Words with start and end within 40 ms of a forced alignment (1,694 words) | 99.5% | 99.1% | - |
 
 - **Voice 0 has no clear gain in naturalness**, and voice 1 is still far below a recording.
 - **The gain on names is for voice 1 only.** Voice 0 learned from the same new text. So the gain can
@@ -226,16 +273,17 @@ paired run above:
   not known. On the hadith set the two states are level (word error rate +0.19 points, -0.09
   to +0.46). The error rates were reported and were not a gate of the selection; this was
   fixed before the training. The aim for the character error rate with no added commas (1.6%
-  or less) was not met by version 0.1 (1.68%). The two voices of version 0.2.0 meet it (1.08% and
-  0.65%).
+  or less) was not met by version 0.1 (1.68%). The two voices of versions 0.2.0 and 0.3.0 meet it
+  (1.08% and 0.65%).
 - **The voices are not near a native reader:** their UTMOS scores on the test clips are 2.50 and
-  2.71, and the recordings of the reader have 3.20. UTMOS and DNSMOS were trained on other languages.
+  2.67, and the recordings of the reader have 3.20. UTMOS and DNSMOS were trained on other languages.
 - **The vowel check is a machine check.** A second recogniser (wav2vec2) aligns the audio with
   the sounds of the text. A vowel is "not sure" when another vowel fits its place better by a
   fixed margin. In a test the check found a wrong short vowel in 82% to 90% of the places
   where one was put in. A low share does not show that each vowel is right.
-- All values of version 0.2.0 are in `results/release-0.2.0.md`. The methods and the values of
-  version 0.1 are in `results/release.md`.
+- All values of version 0.3.0 are in `results/release-0.3.0.md`, and those of version 0.2.0 in
+  `results/release-0.2.0.md`. The methods and the values of version 0.1 are in
+  `results/release.md`.
 
 ## Disclaimer
 
@@ -302,13 +350,16 @@ paired run above:
    version 0.2.0 (45.5 dB at step 45,000). They are not silent.
    `synth.py --quiet-pauses <dB>` makes the pauses quieter after the synthesis.
 9. **Two voices, one style.** Two male voices that read prose. There is no recitation style and no
-   control of the emotion. Voice 1 is far below the clips that it learned from: UTMOS 2.60 against
-   3.13 on 42 clips, and 4.8% against 1.2% doubtful consonants.
+   control of the emotion. In version 0.2.0 voice 1 was far below the clips that it learned from:
+   UTMOS 2.60 against 3.13 on 42 clips, and 4.8% against 1.2% doubtful consonants.
 10. **English.** The 76 English symbols are still in the table, but the model is trained on
     Arabic only. English speech from this model is not measured and not supported.
 11. **Long pieces.** See "Length of one piece".
 12. **The measures.** The recogniser, the aligner and the quality scores are machines that were
     trained on natural speech. They do not replace a person who listens.
+13. **The melody of voice 1 is random.** The pitch line of a phrase is a draw, not a reading
+    rule. A phrase can get a rising pitch where a reader falls. The line costs 0.04 of UTMOS on
+    the final suite, and no person listened for it.
 
 ## Credits and licences
 

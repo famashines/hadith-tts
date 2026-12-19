@@ -195,8 +195,12 @@ def joins(us, i):
     if i + 1 >= len(us) - 1:
         return False
     (letter, marks), after = us[i + 1], us[i + 2]
-    relative = SHADDA in marks and after[0] in "ذت" and all(prefix in "وفبكلأ" for prefix, _ in us[:i])
-    return SUKUN in marks or not marks and letter == "ل" or letter == "ل" and (
+    oath = i and us[i - 1][0] == "ت" and letter == "ل"
+    if not all(prefix in "وفبكلأ" for prefix, _ in us[:i - 1 if oath else i]):
+        return False
+    relative = SHADDA in marks and after[0] in "ذت"
+    eighth = SHADDA in marks and letter in "تطدذثظصض" and after[0] != "ة" and not any(mark in TANWIN for mark in marks)
+    return SUKUN in marks or eighth or not marks and letter == "ل" or letter == "ل" and (
         relative or KASRA in marks and after == ["ا", []])
 
 
