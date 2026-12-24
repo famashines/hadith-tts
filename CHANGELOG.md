@@ -6,6 +6,39 @@ All notable changes to this project are in this file. The form is that of
 
 ## [Unreleased]
 
+### Added
+
+- `synth.py --band <Hz> <dB> <Q>`: a peaking cut after the room decay, with zero phase. It is off
+  by default, so the audio of both voices does not change. `--band-spare <ms>` keeps the cut off
+  during 14 hissing, pharyngeal and uvular sounds. Both are under test for a resonance of voice 1
+  near 3.75 kHz.
+
+## [0.3.1] - 2026-12-24
+
+The model file is the file of version 0.3.0. No new download is necessary. All values below are
+machine measures (`results/evaluation/release-0.3.1.json`). No person listened for them.
+
+### Changed
+
+- Voice 1: `synth.py` adds the room decay only in the pauses, not under the speech. Before, it made
+  the voice sound as in a small room. On 1,000 hadith that were not used before, paired against
+  version 0.3.0:
+  - the sounds decay faster in the speech: 451 dB/s against 398;
+  - the phone error rate is 0.54% against 0.76%, and the word error rates show no clear change;
+  - the share of the stops with a lost or changed sound is 16.9% against 16.0%;
+  - the machine scores of naturalness and of speech quality are 0.01 lower (UTMOS, DNSMOS);
+  - the phone recogniser hears an added ending more often at a stop (0.94 against 0.80 for each
+    stop). The probable cause is the recogniser, but no person listened to the ends.
+- `--tail-dry 0` gives the audio of version 0.3.0. The word times do not change.
+- Voice 0 is not changed.
+
+### Added
+
+- `synth.py --tail-dry <ms>`: the room decay only in the pauses, with a smooth change of this many
+  ms at the edges of the speech. The default is 10 for voice 1 and 0 (off) for voice 0.
+- `evaluate.py release`: the release decision. A version needs no loss on any rule and a promised
+  improvement, on the regression suite and on a blind suite. New measures for reverberation and clicks.
+
 ## [0.3.0] - 2026-12-19
 
 The model file is new. Download `hadith-tts-0.3.0.onnx` (SHA-256

@@ -15,7 +15,8 @@ from evaluation import corpus, qaala, score, signal
 from evaluation.qaala import HOME, MODEL, MODEL_SHA256, Settings
 
 RUNS = HOME / "runs"
-STAGES = ("signal", "whisper", "fast", "phones", "vowels", "times", "quality")
+STAGES = ("signal", "spectrum", "room", "whisper", "fast", "phones", "vowels", "times", "quality")
+HEARD = "the recognisers, UTMOS and DNSMOS get each text at the integrated loudness of the released processing of the same text (QE-21)"
 PACKAGES = ("numpy", "onnxruntime", "torch", "torchaudio", "transformers", "faster-whisper", "praat-parselmouth", "librosa", "jiwer", "pyloudnorm")
 WORKERS = 8
 
@@ -33,7 +34,8 @@ def environment():
 
     card = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip() if evaluators.device() == "cuda" else None
     return {"commit": git("rev-parse", "HEAD"), "changed files": len(git("status", "--porcelain").splitlines()), "python": platform.python_version(), "machine": platform.platform(), "cpu": os.cpu_count(), "gpu": card,
-            "packages": {name: version(name) for name in PACKAGES}, "model": {"file": MODEL.name, "sha256": qaala.digest(MODEL), "released": qaala.digest(MODEL) == MODEL_SHA256},
+            "packages": {name: version(name) for name in PACKAGES}, "model": {"file": MODEL.name, "path": str(MODEL), "sha256": qaala.digest(MODEL), "released": qaala.digest(MODEL) == MODEL_SHA256},
+            "processing": qaala.fingerprint(), "heard": HEARD,
             "evaluators": {"whisper": "Systran/faster-whisper-large-v3@edaa852e", "fastconformer": "@".join(evaluators.FAST), "phones": "@".join(evaluators.PHONES), "times": "@".join(evaluators.TIMES), "quality": "UTMOS22 strong, DNSMOS P.835"},
             "corpus": hashlib.sha256(corpus.MANIFEST.read_bytes()).hexdigest() if corpus.MANIFEST.exists() else None}
 
@@ -129,6 +131,36 @@ def signals(rows, settings):
     return [json.loads(path(row).read_text()) for row in rows]
 
 
+def spectrum_job(item):
+    row, settings = item
+    return signal.spectrum(synthesize(rows_for(row, settings), settings))
+
+
+def room_job(item):
+    row, settings = item
+    return signal.room(synthesize(rows_for(row, settings), settings))
+
+
+def spread_out(job, rows, settings):
+    with concurrent.futures.ProcessPoolExecutor(WORKERS) as pool:
+        return list(pool.map(job, [(row, settings) for row in rows], chunksize=4))
+
+
+def loudness(audio):
+    import pyloudnorm
+
+    audio = np.asarray(audio, np.float64)
+    return pyloudnorm.Meter(signal.RATE).integrated_loudness(np.pad(audio, (0, max(0, int(0.45 * signal.RATE) - len(audio)))))
+
+
+def matched(row, settings, speech):
+    reference = settings.released()
+    if settings == reference:
+        return speech
+    gain = 10 ** ((loudness(synthesize(row, reference).audio) - loudness(speech.audio)) / 20)
+    return speech._replace(audio=(speech.audio * gain).astype(np.float32))
+
+
 def asr_reference(row):
     import eval as E
 
@@ -153,9 +185,18 @@ def measure(rows, settings=Settings(), stages=STAGES, name=None):
     if "signal" in stages:
         for record, measured in zip(found, signals(rows, settings), strict=True):
             record["signal"] = measured
+    if "spectrum" in stages:
+        for record, measured in zip(found, spread_out(spectrum_job, rows, settings), strict=True):
+            record["spectrum"] = measured
+    if "room" in stages:
+        for record, measured in zip(found, spread_out(room_job, rows, settings), strict=True):
+            record["room"] = measured
+    if not set(stages) - {"signal", "spectrum", "room"}:
+        return finish(found, settings, name, started)
     speeches = [synthesize(row, settings) for row in rows]
     for record, speech in zip(found, speeches):
         record["seconds"] = len(speech.audio) / signal.RATE
+    speeches = [matched(row, settings, speech) for row, speech in zip(rows, speeches)]
     references = [asr_reference(row) for row in rows]
     for stage, run in (("whisper", by_parts(V.whisper)), ("fast", lambda said: V.fastconformer([speech.audio for speech in said]))):
         if stage in stages:
@@ -177,6 +218,10 @@ def measure(rows, settings=Settings(), stages=STAGES, name=None):
     if "quality" in stages:
         add_quality(found, split, V.quality([piece for *_, piece, _ in split]))
     V.release()
+    return finish(found, settings, name, started)
+
+
+def finish(found, settings, name, started):
     log(f"measured in {(time.time() - started) / 60:.1f} min")
     if name:
         save(name, found, settings, time.time() - started)

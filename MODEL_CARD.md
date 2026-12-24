@@ -1,7 +1,8 @@
 # hadith-tts: model card
 
 Version 0.3.0 is the state of version 0.2.0 (step 70,000 of the third training) with a pitch line
-for each phrase of voice 1. Version 0.1 was step 55,000 of the second training. Each number says
+for each phrase of voice 1. Version 0.3.1 uses the same model file and changes only the processing of
+voice 1 in `synth.py`. Version 0.1 was step 55,000 of the second training. Each number says
 for which state it is.
 
 ## What the model is
@@ -190,6 +191,30 @@ points of step 55,000 were read by hand, and the second is a deviation from the 
 ## Measured results
 
 All numbers are machine measures. No person listened for them.
+
+**Version 0.3.1 against version 0.3.0**, voice 1, on 1,000 hadith of the six books that were not
+used before this release. The model file is the same. `synth.py` adds the room decay only in the
+pauses, with a smooth change of 10 ms, and no longer under the speech (`--tail-dry`). Each difference
+is paired text by text, with a 95% interval. The rules and the promised improvement were written
+before the result, and each rule passed (`results/evaluation/release-0.3.1.json`). Voice 0 is not
+changed.
+
+| Measure | 0.3.0 | 0.3.1 | Difference |
+| ------- | ----- | ----- | ---------- |
+| Decay of the sounds in the speech, dB/s (more is less reverberation) | 397.5 | 450.9 | +53.3 [+52.6, +54.0] |
+| Speech-to-reverberation ratio (SRMR) | 3.69 | 3.84 | +0.15 [+0.15, +0.15] |
+| Phone error rate | 0.76% | 0.54% | -0.21 [-0.24, -0.19] points |
+| Word error rate (Whisper large-v3, each part alone) | 2.67% | 2.62% | -0.04 [-0.15, +0.06] points |
+| Word error rate (FastConformer) | 2.88% | 2.75% | -0.13 [-0.28, +0.03] points |
+| Stops with a lost or changed sound | 16.0% | 16.9% | +0.9 [+0.7, +1.1] points |
+| Endings that the phone recogniser adds, for each stop | 0.80 | 0.94 | +0.14 [+0.13, +0.15] |
+| Clicks per minute | 2.76 | 2.91 | +0.15 [+0.08, +0.23] |
+| UTMOS | 2.544 | 2.532 | -0.012 [-0.014, -0.010] |
+| DNSMOS, speech | 3.560 | 3.554 | -0.006 [-0.007, -0.005] |
+
+- **The added endings had no limit in the decision.** The recogniser often writes a case ending that
+  the voice does not say at a stop, and it does this less in audio with reverberation. A weak real
+  vowel at the end of a word is also possible. No person listened to the ends.
 
 **Version 0.3.0 against version 0.2.0**, voice 1, on 1,000 hadith of the six books that were not
 used before this release, at the level and with the end processing of `synth.py`. Each difference

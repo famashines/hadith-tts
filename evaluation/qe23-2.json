@@ -1,0 +1,190 @@
+{
+ "experiment": "QE-23",
+ "revision": 2,
+ "parent": "QE-23 revision 1: evaluation/qe23.json, committed as 9f6a915; its results are in results/evaluation/qe23.md",
+ "defects": [
+  "QE-23"
+ ],
+ "hypothesis": "The static cut of revision 1 reaches the resonance target in every grid setting (4.5 to 7.7 dB), but in every setting it moves the spectral centroid of s and sˤ, and of other checked sounds, by more than the 150 Hz margin. The same cut, not applied during the 14 checked sounds (s, ʃ, sˤ, z, θ, ð, ðˤ, f, x, ħ, h, ɣ, ʕ, q) and changed smoothly over 10 ms at their edges, keeps the resonance target, every gate rule and every fricative check. This is the phoneme-aware alternative of section 11 of the goal: the static cut failed the fricative checks.",
+ "seen before the freeze": "Everything of revision 1 on the smoke and development suites: the references, stage A for 29 settings, the stage B cheap checks for 29 settings (every grid setting fails a fricative check, mostly the centroid of s, sˤ and ð), and the full checks of the control no tail (it fails the rule stop sounds wrong and the C/V level of θ) and the phone recogniser of the too strong cut (no sound changes). No suite text was measured with the spared cut before this file was committed.",
+ "baseline": {
+  "model": "hadith-tts-0.3.0.onnx",
+  "sha256": "e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896",
+  "voice": 1,
+  "settings": {
+   "speed": 1.0,
+   "semitones": 0.0,
+   "pitch_range": 1.0,
+   "quiet": 0.0,
+   "lift": 8.0,
+   "tail": 44.0,
+   "most": 10,
+   "limit": 150,
+   "stop": 220,
+   "floor": 70.0,
+   "seed": 0,
+   "band_hz": 0.0,
+   "band_db": 0.0,
+   "band_q": 0.0
+  }
+ },
+ "grid": {
+  "band_hz": [
+   3750,
+   3800
+  ],
+  "band_db": [
+   6,
+   8,
+   10
+  ],
+  "band_q": [
+   6,
+   8
+  ],
+  "tail": [
+   44.0
+  ],
+  "band_spare": [
+   10
+  ]
+ },
+ "controls": {
+  "released": {},
+  "too strong cut": {
+   "band_hz": 3750,
+   "band_db": 20,
+   "band_q": 1.5
+  },
+  "3750 Hz 6 dB Q 8 tail 44, all sounds cut": {
+   "band_hz": 3750,
+   "band_db": 6,
+   "band_q": 8,
+   "tail": 44.0
+  }
+ },
+ "suites": {
+  "smoke": "stage A, all configurations, cheap checks",
+  "development": "stage B, all configurations cheap; shortlist with all evaluators",
+  "challenge": "stage C, shortlist and baseline, all evaluators",
+  "long": "stage D, shortlist and baseline, all evaluators",
+  "regression": "stage F, frozen candidate and baseline only, one time (second use of this suite: the first was line-a for 0.3.0; revision 1 did not open it)",
+  "final": "not opened"
+ },
+ "corpus": "manifest.jsonl of evaluation/corpus.py; its sha256 goes into each run.json",
+ "seeds": {
+  "main": 0,
+  "robustness": [
+   1,
+   2
+  ],
+  "robustness texts": "the first 60 texts of the development suite"
+ },
+ "measure": {
+  "spectrum": "short-time Fourier transform of the production waveform at 24 kHz: Hann window 1024 samples (42.7 ms), FFT 1024 points, hop 256 samples (one model frame, 10.7 ms), bin width 23.4 Hz, power spectrum, frame k centred on sample 256 k + 128",
+  "speech frames": "frame power over the 95th percentile of the text minus 30 dB (evaluation/signal.py speech_mask)",
+  "voiced frames": "speech frames whose power from 80 to 1,000 Hz is more than 60% of the power from 50 to 12,000 Hz (audio only, so the same rule works for the reader and the teacher)",
+  "unvoiced frames": "speech frames with that share under 30%",
+  "labels": "for model speech, each frame gets the sound of the model durations at its centre; pause frames are the frames of pause symbols and of the silences between parts",
+  "target band": [
+   3500,
+   4000
+  ],
+  "flanks": [
+   [
+    2800,
+    3300
+   ],
+   [
+    4200,
+    4700
+   ]
+  ],
+  "aggregation": "long-term average spectrum: mean power of all frames of a class in one text; band and flank values are the mean power of their bins, in dB; the text value is band minus flanks; the run value is the mean over texts",
+  "minimum frames": 20,
+  "persistence": "share of voiced frames whose own band-minus-flanks value is over 6 dB",
+  "harmonics": "each band is 500 Hz wide, so it holds 3 or more harmonics at a pitch up to 166 Hz; a band mean is not one harmonic. A control with one strong harmonic at 3.75 kHz must not move the value by more than 1.5 dB",
+  "peak": "frequency of the highest value of the 5-bin (117 Hz) smoothed long-term spectrum from 3,000 to 4,500 Hz; width is the span around it that stays within 3 dB of it; peak dB is that value minus the flank mean",
+  "fricatives": "for each sound of the safety set with 30 ms or more: the middle 60% of its samples, Hann window, FFT 4096; centroid and spread from 1 to 11 kHz; the level of the sound minus the mean level of the nearest vowel before and after it in the same part (consonant-to-vowel ratio); the power from 3.5 to 4 kHz against the power from 1 to 11 kHz",
+  "safety set": [
+   "s",
+   "ʃ",
+   "sˤ",
+   "z",
+   "θ",
+   "ð",
+   "ðˤ",
+   "f",
+   "x",
+   "ħ",
+   "h",
+   "ɣ",
+   "ʕ",
+   "q"
+  ],
+  "energy floor": "1e-12 before each logarithm"
+ },
+ "primary metric": "resonance dB (voiced frames, development, paired with the baseline)",
+ "references": {
+  "reader": "ClArTTS test recordings (the real reader of voice 0)",
+  "voice 0": "development suite, released processing",
+  "teacher": "VoxCPM2 voice B1 seed 2 (pilot folder voxcpm2-vb1s2), with voice 1 on the same pilot texts for a paired student-teacher difference"
+ },
+ "rules": {
+  "gates": "every rule of evaluation/gates.py RULES and KEPT with its margin, unchanged; level-matched copies go to the recognisers and to UTMOS and DNSMOS (QE-21); the production audio goes to the signal checks",
+  "resonance target": {
+   "mean reduction dB": 3.0,
+   "lower bound of the 95% interval dB": 2.0
+  },
+  "over-correction": "the candidate mean resonance dB must not be lower than the 10th percentile of the reader clips",
+  "fricative acoustic margins": {
+   "C/V level dB": 1.0,
+   "centroid Hz": 150,
+   "minimum tokens": 30
+  },
+  "phoneme recognition margin": {
+   "error rate": 0.02,
+   "minimum uses": 30
+  },
+  "verdict of one check": "pass if the whole 95% interval is inside the margin; fail if the whole interval is outside it; not clear if not; too few if n is under the minimum. Not clear and too few are not a pass",
+  "sensitivity": "the too strong cut must fail the fricative acoustic check of ʃ or s. If it does not, the fricative checks are not sensitive and every fricative result is reported as not clear",
+  "AAC": "AAC-LC 48 kbit/s mono M4A as in docs/site.md: after encoding and decoding, the resonance reduction must stay at 2 dB or more (mean), the true peak must stay at or under -1 dBTP, and the decoded length and lag must not move the word times by more than 1 ms"
+ },
+ "screening": "Stage A: each configuration must give finite audio with the sample count of the baseline, no clipped sample, the same word times, and a different spectrum from the baseline only near the target band. Stage B cheap: resonance target, over-correction, fricative acoustic margins, LUFS and true peak of KEPT. Recognisers run only for the shortlist: in the selection order below, the three best (all have tail 44) among the configurations that pass the cheap checks, plus the control released. The too strong cut also gets the phone recogniser.",
+ "selection order": [
+  "1 reject invalid or damaged output",
+  "2 reject a fail or not clear on a linguistic or timing gate rule",
+  "3 reject a fail on a per-phoneme recognition check or a fricative acoustic check",
+  "4 reject a fail on an acoustic, prosody, quality or kept gate rule",
+  "5 require the resonance target",
+  "6 prefer a mean resonance inside the 10th to 90th percentile of the reader clips",
+  "7 then prefer the smaller change outside the band: mean absolute change of the voiced long-term spectrum in 100 Hz bins below 3,000 Hz and above 4,500 Hz",
+  "8 then the smaller cut in dB, then the larger Q, then tail 0 (fewer steps)"
+ ],
+ "after the shortlist": "The first shortlisted candidate in the selection order that passes stages B, C (no fail), D (no fail), the robustness seeds (resonance target and no fail on WER FastConformer and PER phones) and AAC is frozen (stage E). Only that candidate and the baseline go to the regression suite (stage F). A regression result is recorded as it is; no setting is changed after it in this revision.",
+ "statistics": "paired comparisons on the same texts and the same raw model audio; 95% intervals from a bootstrap over the groups of near-equal hadith (evaluation/score.py paired, 4,000 draws); per-token fricative intervals from a bootstrap over texts; sign-flip test and Holm over metrics as in score.compare. 28 configurations are screened on development, so development intervals are not corrected for the choice; regression is the independent check. Robustness seeds are compared seed by seed with the baseline of the same seed; the seeds of one text are not counted as more texts.",
+ "evaluators": "Whisper large-v3 each part alone, FastConformer, w2v-BERT2 phone recogniser, wav2vec2 vowel check, MMS_FA, UTMOS22, DNSMOS P.835, Praat and pYIN, as pinned in evaluation/pipeline.py",
+ "hardware": "one NVIDIA RTX 2070 Max-Q (8 GB), 12 CPU threads, 31 GB memory",
+ "estimated runtime": "stage A 10 min; stage B cheap 35 min, baseline again (new processing code) and 3 shortlisted settings, about 25 min each; C 30 min; D 60 min; seeds 30 min; AAC 20 min; F about 3 h; report and pack 20 min",
+ "do not": [
+  "train",
+  "change the ONNX file",
+  "change voice 0",
+  "change the default of synth.py in this revision",
+  "open the final suite",
+  "publish or deploy"
+ ],
+ "method": {
+  "cut": "synth.band, as in revision 1",
+  "spared sounds": "the 14 sounds of the measure block (SAFETY), from the token durations that the model predicts (synth.SPARED)",
+  "weight": "1 for every other sample, pauses and silences included; 0 for the samples of a spared sound; smoothed with two moving averages of 5 ms, so the change from 0 to 1 takes 10 ms and is centred on the edge of the sound (synth.spared)",
+  "output": "room tail, then audio + weight x (cut audio - audio), then the level step (synth.finished); the cut audio and the audio have the same phase, so the mix has no comb effect",
+  "option": "synth.py --band HZ DB Q --band-spare MS; evaluation setting band_spare in ms (0: off)"
+ },
+ "grid note": "tail 0 is not in the grid: in revision 1 the control no tail alone fails the linguistic rule stop sounds wrong (+0.14) and the C/V level of θ (-1.23 dB), so by selection rule 2 every setting with tail 0 is rejected",
+ "shortlist": {
+  "tail 0": 0,
+  "tail 44": 3
+ },
+ "sensitivity note": "The too strong cut stays static: it is the control of the fricative check. A spared setting does not change the middle of a spared sound, so for those sounds the fricative check mostly tests the C/V level (the vowels near the sound are cut) and the edges. The other consonants are checked by the gate rules."
+}

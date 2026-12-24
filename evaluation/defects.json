@@ -609,5 +609,92 @@
     "lines-b-voice1"
    ]
   ]
+ },
+ {
+  "id": "QE-23",
+  "title": "Strong fixed resonance near 3.75 kHz in voice 1",
+  "category": "voice quality",
+  "severity": "P2",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "teacher voice B1, copied by the student; post-processing can lower it",
+  "status": "open: experiment QE-23 revision 1 (evaluation/qe23.json)",
+  "description": "Voice 1 has a band from about 3,500 to 3,900 Hz that stays at the same frequency in all vowels. In the long-term spectrum of voiced frames it is about 9 to 10 dB over the mean of 2 to 5 kHz, with a peak near 3,750 to 3,800 Hz. The owner heard it as a resonance on a phone in the site sample Tirmidhi 441, voice 1, speed 1. Voice 0 and the real reader do not have it.",
+  "values": "First measure (2026-12-19, ad hoc, before this register entry): band 3,500 to 3,900 Hz minus the mean of 2,000 to 5,000 Hz, long-term spectrum of voiced frames; site Tirmidhi 441 voice 1 +9.0 dB (peak 3,797 Hz, +10.7 dB over a 35-bin running mean), site Bukhari 1 voice 1 +10.3 dB, model step 70,000 voice 1 listening files +10.4 dB, teacher B1 200 random task 4 clips +9.8 dB (peak 3,727 Hz), site Tirmidhi 441 voice 0 -0.1 dB, ClArTTS reader 200 random clips +2.1 dB. The same file with no room tail: +9.3 dB; with a peaking cut of 10 dB at 3,750 Hz (width 500 Hz): +3.6 dB. These values are not the metric `resonance dB`; the experiment measures again with that metric.",
+  "cause": "Probably copied from the teacher: the 200 teacher clips have the band at the same place and size. Whether the student makes it stronger is not measured yet (the experiment compares voice 1 and the teacher on the same pilot texts). The room tail is not the cause (voice 0 has the same tail and no band; voice 1 with no tail keeps it).",
+  "other": "A fault of the decoder or of the post-processing would also give a band, but the teacher has it before any student or processing step. AAC coding could change it; the site files are AAC 48 kbit/s. Where the voice has real energy from 3.5 to 4 kHz (ʃ, s, sˤ), a cut can also take speech information.",
+  "experiment": "QE-23 revision 1: a fixed peaking cut (3,750 or 3,800 Hz, 6, 8 or 10 dB, Q 6 or 8) with and without the room tail, on the same raw model audio, with the gates, per-phoneme checks and AAC (evaluation/qe23.json, docs/qe23.md).",
+  "correction": "Not decided. A candidate needs the regression suite and the owner's approval; the default of synth.py stays the same in this revision.",
+  "test": "Metric `resonance dB` and its controls in evaluation/controls.py.",
+  "command": "uv run evaluate.py qe23 <stage>",
+  "samples": "site player Tirmidhi 441 voice 1; the listening pack of the experiment",
+  "measure": []
+ },
+ {
+  "id": "QE-24",
+  "title": "Reverberation under the speech of voice 1",
+  "category": "voice quality",
+  "severity": "P2",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "post-processing (the room tail of synth.py) for about two thirds; the student model for the rest",
+  "status": "repaired in version 0.3.1, measured",
+  "description": "Voice 1 sounds like a voice in a small room. The sounds decay more slowly than in the teacher. The owner heard it (2026-12). No metric measured it before.",
+  "values": "Decay in speech, 30 pilot texts: teacher B1 476 dB/s, voice 1 with no processing 449, voice 1 released 392, teacher in a made room (0.3 s, 17 dB) 411, ClArTTS reader 470, voice 0 released 407, voice 0 with no tail 461. Development suite, 300 texts, voice 1: released 397.9, tail only in the pauses 451.7 (+53.8 [+52.5, +55.1]), no tail 452.6; SRMR +0.15 [+0.15, +0.16].",
+  "cause": "The room tail (300 ms, about 17 dB under the direct sound) was selected on voice 0 in version 0.1.2 and is also used for voice 1. It is added under the speech and not only in the pauses. The rest of the difference to the teacher is in the raw audio of the model.",
+  "other": "The noise draw is not the cause (seed 1: +0.14 dB/s, not significant). Why the model decays more slowly than the teacher is not measured.",
+  "experiment": "The same 300 texts with the released setting and with --tail-dry 10, all evaluators, the rules of evaluation/release.py.",
+  "correction": "Candidate: --tail-dry 10 for voice 1. On the development suite the rule 'stop sounds wrong' of evaluation/gates.py fails (0.956 to 1.095, see QE-25), two rules are not clear (WER names, last word wrong) and the others pass. Version 0.3.1: this is the default of synth.py for voice 1. `evaluate.py release`: 76 of 76 rows pass; decay in speech +53.9 dB/s on the regression suite and +53.3 on the blind suite release-2 (results/evaluation/release-0.3.1.json).",
+  "test": "Metrics `decay in speech dB/s` and `SRMR`, with the made-room controls in evaluation/controls.py.",
+  "command": "uv run evaluate.py analyze --tier development --tail-dry 10 --name room-development-dry10",
+  "samples": "development",
+  "measure": [
+   [
+    "decay in speech dB/s",
+    "room-development-released",
+    "room-development-dry10"
+   ],
+   [
+    "SRMR",
+    "room-development-released",
+    "room-development-dry10"
+   ]
+  ]
+ },
+ {
+  "id": "QE-25",
+  "title": "The rule 'stop sounds wrong' is better for audio with more reverberation",
+  "category": "evaluator",
+  "severity": "-",
+  "confidence": "high",
+  "class": "Directly measured",
+  "layer": "evaluator (phone recogniser) and the count of errors at a stop",
+  "status": "fixed for the release decision; open in evaluation/gates.py while QE-23 is open",
+  "description": "The rule counts each sound that the phone recogniser adds after the last sound before a pause. The recogniser often writes the case ending (i, a, u, n) that the reader does not say at a stop. It does this less when the audio has reverberation, so the rule rejects a repair of reverberation.",
+  "values": "Wrong for each stop, dry and with a made room (0.3 s, 17 dB): teacher B1 0.798 and 0.605 (-0.19 [-0.28, -0.13]), SILMA 0.774 and 0.724 (-0.05 [-0.09, -0.01]), Chatterbox 0.715 and 0.484 (-0.23 [-0.30, -0.17]), ClArTTS reader 0.955 and 0.918 (-0.04 [-0.08, 0.00]). Voice 1, development, released and --tail-dry 10: added sounds 0.816 and 0.949, lost or changed sounds 0.139 and 0.145 (+0.006 [+0.002, +0.010]), lost sounds 0.0106 and 0.0093 (-0.001 [-0.004, +0.002]).",
+  "cause": "Probably the recogniser learned from text with full case endings, so it expects them. The added endings are most of the count in every source, also for the real reader (0.775 of 0.955).",
+  "other": "A weak real vowel at the end of a word could also be heard more clearly in dry audio. Nobody listened to the ends. The rise is the same with no tail and with the tail only in the pauses, so the tail in the pause does not hide it.",
+  "experiment": "The phone recogniser on 80 pilot texts of the teacher, 172 of SILMA, 172 of Chatterbox and 205 recordings of the reader, each dry and in the same made room.",
+  "correction": "Done with the owner's approval, after a candidate had failed the rule: evaluation/release.py counts only lost or changed sounds at a stop, with the same margin (0.03), and reports the added endings with no limit. The rules of evaluation/gates.py stay the same while QE-23 is open.",
+  "test": "The made room must not make a rule better.",
+  "command": "uv run evaluate.py analyze --tier development --tail-dry 10 --name room-development-dry10",
+  "samples": "pilot texts, ClArTTS test recordings, development",
+  "measure": [
+   [
+    "stop sounds wrong",
+    "room-development-released",
+    "room-development-dry10"
+   ],
+   [
+    "stop sounds lost or changed",
+    "room-development-released",
+    "room-development-dry10"
+   ],
+   [
+    "endings added at stops",
+    "room-development-released",
+    "room-development-dry10"
+   ]
+  ]
  }
 ]
