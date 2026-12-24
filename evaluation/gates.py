@@ -14,7 +14,7 @@ RULES = {
     "quality": {"UTMOS": 0.05, "DNSMOS SIG": 0.05},
 }
 KEPT = {"sounds per s": 0.8, "F0 median Hz": 6.0, "LUFS": 1.5}
-LIMITS = {"parameters": 5_000_000, "megabytes": 25.0, "times real time": 30.0}
+LIMITS = {"parameters": 5_000_000, "megabytes": 25.0, "times real time": 30.0, "times real time, full path": 30.0}
 
 
 def verdict(found, margin, way):
@@ -38,40 +38,68 @@ def judged(before, after, rules=RULES):
     return rows
 
 
-def deployment(model=None, voice=1, texts=12):
+def artifact(name):
+    from pathlib import Path
+
+    from evaluation.qaala import MODEL, digest
+
+    model = pipeline.about(name)["model"]
+    places = [Path(model["path"])] if model.get("path") else [MODEL]
+    for path in places:
+        if path.exists() and digest(path) == model["sha256"]:
+            return path
+    raise ValueError(f"the model of the run {name} ({model['file']}, sha256 {model['sha256'][:12]}) is not at {', '.join(map(str, places))}; set HADITH_TTS_ONNX to it and measure again")
+
+
+def deployment(model, voice=1, texts=12, settings=None):
     import onnx
     import onnxruntime as ort
 
-    from evaluation import corpus
-    from evaluation.qaala import MODEL
+    from evaluation import corpus, qaala
 
-    path = model or MODEL
+    path = model
     size = sum(int(np.prod(weight.dims)) for weight in onnx.load(path).graph.initializer)
     options = ort.SessionOptions()
     options.intra_op_num_threads = options.inter_op_num_threads = 1
     session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
-    one, speeds = np.array([1.0], np.float32), []
-    parts = [part for row in corpus.load("smoke")[:texts] for part in row["parts"]]
+    one, speeds, full = np.array([1.0], np.float32), [], []
+    rows = corpus.load("smoke")[:texts]
+    settings = (settings or qaala.Settings(voice=voice))._replace(voice=voice)
 
     def speak(part):
         ids = np.array([part], np.int64)
-        return session.run(["audio"], {"tokens": ids, "stress": np.zeros_like(ids), "voice": np.array([voice], np.int64), "speed": one, "pitch_shift": one * 0, "pitch_range": one})[0].shape[1] / 24000
+        return session.run(["audio", "durations"], {"tokens": ids, "stress": np.zeros_like(ids), "voice": np.array([voice], np.int64), "speed": one, "pitch_shift": one * 0, "pitch_range": one})
 
-    speak(parts[0])
+    def process(row, outputs):
+        pieces = []
+        for part, gap, (audio, frames) in zip(row["parts"], row["gaps"], outputs):
+            pieces += [qaala.processed(audio[0], part, frames[0], settings), np.zeros(gap, np.float32)]
+        return qaala.synth.finished(np.concatenate(pieces), settings.tail, settings.cut, settings.voice, *qaala.weights([(part, frames[0]) for part, (_, frames) in zip(row["parts"], outputs)], row["gaps"], settings))
+
+    speak(rows[0]["parts"][0])
     for _ in range(3):
         start = time.perf_counter()
-        seconds = sum(map(speak, parts))
-        speeds.append(seconds / (time.perf_counter() - start))
-    found = {"parameters": size, "megabytes": path.stat().st_size / 1e6, "times real time": statistics.median(speeds)}
-    return [(name, value, LIMITS[name], "pass" if (value >= LIMITS[name] if name == "times real time" else value <= LIMITS[name]) else "fail") for name, value in found.items()]
+        outputs = [[speak(part) for part in row["parts"]] for row in rows]
+        model_time = time.perf_counter() - start
+        seconds = sum(audio.shape[1] for found in outputs for audio, _ in found) / 24000
+        start = time.perf_counter()
+        joined = [process(row, found) for row, found in zip(rows, outputs)]
+        speeds.append(seconds / model_time)
+        full.append(sum(map(len, joined)) / 24000 / (model_time + time.perf_counter() - start))
+    found = {"parameters": size, "megabytes": path.stat().st_size / 1e6, "times real time": statistics.median(speeds), "times real time, full path": statistics.median(full)}
+    return [(name, value, LIMITS[name], "pass" if (value >= LIMITS[name] if name.startswith("times real time") else value <= LIMITS[name]) else "fail") for name, value in found.items()]
 
 
 def check(before, after):
+    from evaluation.qaala import Settings
+
     rows = judged(pipeline.load(before), pipeline.load(after))
     for group, name, margin, found, result in rows:
         numbers = "" if found is None else f"{found['before']:.4f} -> {found['after']:.4f}, {found['delta']:+.4f} [{found['low']:+.4f}, {found['high']:+.4f}]"
         print(f"{result:9} {group:10} {name:28} margin {margin:g}  {numbers}")
-    for name, value, limit, result in deployment():
+    about = pipeline.about(after)
+    settings = Settings(**{name: value for name, value in about["settings"].items() if name in Settings._fields})
+    for name, value, limit, result in deployment(artifact(after), settings.voice, settings=settings):
         print(f"{result:9} {'deployment':10} {name:28} limit {limit:g}  {value:,.1f}")
         rows.append(("deployment", name, limit, None, result))
     results = {row[-1] for row in rows}

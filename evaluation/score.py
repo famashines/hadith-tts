@@ -131,6 +131,10 @@ def rate(get):
     return metric
 
 
+def at_stops(added):
+    return rate(lambda row: (sum((expected is None) == added for _, _, expected, _ in row["phones"]["finals"]), row["phones"]["stops"]) if row.get("phones") else None)
+
+
 def value(name, group="signal"):
     def metric(row):
         found = row.get(group, {}).get(name)
@@ -191,6 +195,7 @@ METRICS = {
     "words lost Whisper": ("linguistic", -1, asr("whisper", "delete")), "words added Whisper": ("linguistic", -1, asr("whisper", "insert")),
     "words lost FastConformer": ("linguistic", -1, asr("fast", "delete")), "words added FastConformer": ("linguistic", -1, asr("fast", "insert")),
     "minimal pairs lost": ("linguistic", -1, rate(lambda row: (not row["choice"]["own"], 1) if row.get("choice") else None)), "stop sounds wrong": ("linguistic", -1, rate(lambda row: (row["phones"]["final errors"], row["phones"]["stops"]) if row.get("phones") else None)), "words repeated": ("linguistic", -1, asr("fast", "repeat")),
+    "stop sounds lost or changed": ("linguistic", -1, at_stops(False)), "endings added at stops": ("linguistic", 0, at_stops(True)),
     "WER isnad": ("linguistic", -1, region("fast", "isnad")), "WER matn": ("linguistic", -1, region("fast", "matn")), "WER commentary": ("linguistic", -1, region("fast", "commentary")),
     "WER names": ("linguistic", -1, region("fast", "names")), "first word wrong": ("linguistic", -1, edge("fast", "first")), "last word wrong": ("linguistic", -1, edge("fast", "last")),
     "PER phones": ("linguistic", -1, asr("phones", "errors", "sounds")), "vowel doubtful": ("linguistic", -1, margin("vowel")), "vowel doubtful wav2vec2": ("linguistic", -1, second(SECOND)), "length doubtful": ("linguistic", -1, margin("length")),
@@ -209,6 +214,13 @@ METRICS = {
     "pauses per minute": ("prosody", -1, value("pauses per minute")), "phrase s": ("prosody", 0, value("phrase s")), "phrase range st": ("prosody", 1, value("phrase range")), "declination st": ("prosody", 0, value("declination")),
     "final fall st": ("prosody", 0, value("final fall")), "F0 reset st": ("prosody", 0, value("reset")), "same contour": ("prosody", -1, value("same contour")), "contour template": ("prosody", -1, value("template")),
     "joint F0 reset st": ("prosody", 0, listed("joints", lambda r: True, lambda r: abs(r["reset"]))), "joint level step dB": ("acoustic", -1, listed("joints", lambda r: True, lambda r: abs(r["level"]))),
+    "resonance dB": ("acoustic", -1, value("resonance", "spectrum")), "resonance unvoiced dB": ("acoustic", 0, value("resonance unvoiced", "spectrum")),
+    "resonance vowels dB": ("acoustic", -1, value("resonance vowels", "spectrum")), "resonance fricatives dB": ("acoustic", 0, value("resonance fricatives", "spectrum")),
+    "resonance at ends dB": ("acoustic", -1, value("resonance ends", "spectrum")), "resonance peak Hz": ("acoustic", 0, value("peak hz", "spectrum")),
+    "resonance peak width Hz": ("acoustic", 0, value("peak width", "spectrum")), "resonance peak dB": ("acoustic", -1, value("peak db", "spectrum")),
+    "resonance band share dB": ("acoustic", 0, value("band share", "spectrum")), "resonance persistence": ("acoustic", -1, value("persistence", "spectrum")),
+    "pause band share dB": ("acoustic", 0, value("pause band share", "spectrum")),
+    "decay in speech dB/s": ("room", 1, value("decay", "room")), "SRMR": ("room", 1, value("srmr", "room")), "level after speech dB": ("room", 0, value("after", "room")), "clicks per minute": ("room", -1, value("clicks", "room")),
     "final lengthening": ("prosody", 0, value("final lengthening")), "long to short": ("prosody", 0, value("long to short")), "double to single": ("prosody", 0, value("double to single")), "nPVI": ("prosody", 0, value("npvi")),
 }
 

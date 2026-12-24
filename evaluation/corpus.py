@@ -315,13 +315,10 @@ def challenge(weights, rows, used, size=500):
     return items
 
 
-def build(progress=print):
-    rows = books()
-    progress(f"{len(rows)} hadith with text")
-    group = clusters(rows)
+def available(rows, group, progress, out=()):
     leaked, named = leaks(rows)
     blocked = {cluster for cluster, flag in zip(group, leaked) if flag}
-    seen = opened()
+    seen = opened() | set(out)
     blocked |= {cluster for cluster, (book, number, _) in zip(group, rows) if (book, number) in seen}
     progress(f"{len(set(group))} clusters; {sum(leaked)} hadith share text with the training set; {len(blocked)} clusters are out")
     free, counts = [], collections.Counter()
@@ -335,41 +332,68 @@ def build(progress=print):
             free.append({"book": book, "number": number, "text": text, "cluster": cluster, "words": size, "sounds": sounds, "features": features})
     weights = {feature: 1 / (count + 5) ** 0.5 for feature, count in counts.items()}
     progress(f"{len(free)} hadith are free for the suites; {len(counts)} features")
-    other, used, entries = OtherEdition(), set(), []
-    quarantine = []
-    for tier in ("final", "regression", "development", "smoke", "long"):
-        low, high = LENGTHS[tier]
-        options = [item for item in free if low <= item["words"] <= high and "unreadable" not in item["features"]]
-        spare = int(SIZES[tier] * 1.4) + 5
-        taken = set(used)
-        kept = 0
-        for item in greedy(options, spare, weights, taken):
-            if kept == SIZES[tier]:
-                break
-            checked = other.compare(item["book"], item["text"])
-            made = entry(tier, item["book"], item["number"], item["text"], item["cluster"], item["words"], item["sounds"], item["features"], checked)
-            if checked and made["other edition"]["lexical"] or made["problems"]:
-                quarantine.append({**made, "tier": "quarantine", "reason": "the two editions have other vowels in one word or more" if not made["problems"] else "a word without its marks"})
-                used.add(item["cluster"])
-                continue
+    return free, weights, {"leaked": sum(leaked), "named": named, "blocked": len(blocked), "free": len(free), "features": len(counts)}
+
+
+def pick(tier, size, lengths, free, weights, other, used, progress):
+    low, high = lengths
+    options = [item for item in free if low <= item["words"] <= high and "unreadable" not in item["features"]]
+    entries, quarantine = [], []
+    for item in greedy(options, int(size * 1.4) + 5, weights, set(used)):
+        if len(entries) == size:
+            break
+        checked = other.compare(item["book"], item["text"])
+        made = entry(tier, item["book"], item["number"], item["text"], item["cluster"], item["words"], item["sounds"], item["features"], checked)
+        used.add(item["cluster"])
+        if checked and made["other edition"]["lexical"] or made["problems"]:
+            quarantine.append({**made, "tier": "quarantine", "reason": "the two editions have other vowels in one word or more" if not made["problems"] else "a word without its marks"})
+        else:
             entries.append(made)
-            used.add(item["cluster"])
-            kept += 1
-        progress(f"{tier}: {kept} hadith")
+    progress(f"{tier}: {len(entries)} hadith")
+    return entries, quarantine
+
+
+def build(progress=print):
+    rows = books()
+    progress(f"{len(rows)} hadith with text")
+    group = clusters(rows)
+    free, weights, facts_ = available(rows, group, progress)
+    other, used, entries, quarantine = OtherEdition(), set(), [], []
+    for tier in ("final", "regression", "development", "smoke", "long"):
+        kept, put_aside = pick(tier, SIZES[tier], LENGTHS[tier], free, weights, other, used, progress)
+        entries += kept
+        quarantine += put_aside
     for name, topic, text, rivals in challenge(weights, rows, used):
         words, sounds, features = facts(text)
         entries.append({**entry("challenge", "linguistic", name, text, None, words, sounds, features, None), "topic": topic, "rivals": rivals})
-    entries += quarantine
+    save(entries + quarantine)
+    return {"rows": len(rows), "clusters": len(set(group)), **facts_}
+
+
+def blind(progress=print):
+    old = load()
+    tier = f"release-{1 + max((int(row['tier'].split('-')[1]) for row in old if row['tier'].startswith('release-')), default=1)}"
+    rows = books()
+    free, weights, _ = available(rows, clusters(rows), progress, {(row["book"], row["number"]) for row in old})
+    kept, put_aside = pick(tier, SIZES["final"], LENGTHS["final"], free, weights, OtherEdition(), set(), progress)
+    if len(kept) < SIZES["final"]:
+        raise ValueError(f"only {len(kept)} hadith are free for {tier}, a suite needs {SIZES['final']}")
+    save(old + kept + put_aside)
+    return tier
+
+
+def save(rows):
     FOLDER.mkdir(parents=True, exist_ok=True)
-    MANIFEST.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in entries), encoding="utf-8")
-    return {"rows": len(rows), "clusters": len(set(group)), "leaked": sum(leaked), "named": named, "blocked": len(blocked), "free": len(free), "features": len(counts)}
+    partial = MANIFEST.with_suffix(".tmp")
+    partial.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    partial.rename(MANIFEST)
 
 
 def refresh(progress=print):
     old = load()
     rows = [{**row, **entry(row["tier"], row["book"], row["number"], hadith.source(raws()[row["book"], row["number"]], (row["book"], row["number"])).text if row["book"] in hadith.BOOKS else row["text"],
                             row["cluster"], row["words"], row["sounds"], row["features"], row["other edition"])} for row in old]
-    MANIFEST.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
+    save(rows)
     changed = collections.Counter(row["tier"] for row, before in zip(rows, old) if row["symbols"] != before["symbols"])
     progress(f"{sum(changed.values())} texts have other sounds: {dict(changed)}")
     return {"rows": len(rows), "changed": dict(changed)}

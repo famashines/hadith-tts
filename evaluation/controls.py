@@ -218,3 +218,99 @@ def calibrate(reader, share=0.01):
     path.write_text(json.dumps({"limits": limits, "rule": f"the margin that {share:.0%} of the sounds of the ClArTTS test recordings are under", "clips": len(reader)}, indent=1) + "\n", encoding="utf-8")
     score.LIMITS.update(limits)
     return limits
+
+
+def shaped(audio, peaks):
+    hertz = np.fft.rfftfreq(len(audio), 1 / signal.RATE)
+    gain = sum(10 ** (level / 20) / (1 + ((hertz - centre) / width) ** 2) for centre, width, level in peaks) + 1e-3
+    return np.fft.irfft(np.fft.rfft(audio) * gain, len(audio))
+
+
+VOWEL = ((600, 90, 0), (1200, 110, -6), (2500, 160, -14), (3300, 200, -22), (4300, 250, -26))
+
+
+def made_vowel(seconds=1.5, hertz=121.0, band=None, seed=0):
+    pick, count = np.random.default_rng(seed), int(seconds * signal.RATE)
+    pulses, at = np.zeros(count), 0.0
+    while at < count:
+        pulses[int(at)] = 1.0
+        at += signal.RATE / (hertz * (1 + 0.01 * pick.standard_normal()))
+    return shaped(pulses, VOWEL + (((3750, 120, band),) if band is not None else ()))
+
+
+def made_hiss(seconds, weaker=0.0, seed=1):
+    noise = np.random.default_rng(seed).standard_normal(int(seconds * signal.RATE))
+    return shaped(noise, ((3000, 700, -20 - weaker), (4500, 1200, -24 - weaker))) * 0.05
+
+
+def made_speech(hiss=0.0):
+    from evaluation.qaala import Speech
+
+    symbols = ["<bos>", "a", "ʃ", "a", "s", "a", "ʃ", "a", "<eos>"] * 4
+    sizes = [0 if s in ("<bos>", "<eos>") else 24 if s == "a" else 12 for s in symbols]
+    pieces = [np.zeros(0) if not size else made_vowel(size * signal.STEP, seed=k) if s == "a" else made_hiss(size * signal.STEP, hiss, seed=k) for k, (s, size) in enumerate(zip(symbols, sizes))]
+    audio = np.concatenate(pieces).astype(np.float32)
+    empty = np.zeros(sum(sizes), np.float32)
+    return Speech(audio, audio, np.array([ID[s] for s in symbols]), np.array(sizes), np.zeros(len(symbols), int), empty, empty, empty, np.array([0]))
+
+
+def out_of_band(left, right):
+    a, b = (np.array(signal.resonance(audio)["ltas voiced"]) for audio in (left, right))
+    edges = np.arange(len(a)) * signal.FINE
+    keep = (edges < 3000) | (edges >= 4500)
+    return float(np.abs(b - a)[keep].mean())
+
+
+def in_room(audio, seconds, direct, seed=5):
+    size = int(signal.RATE * seconds * 1.2)
+    tail = np.random.default_rng(seed).standard_normal(size - 1) * np.exp(-6.9 * np.arange(1, size) / signal.RATE / seconds)
+    response, length = np.r_[1.0, tail * 10 ** (-direct / 20) / np.sqrt((tail ** 2).sum())], len(audio) + size
+    return np.fft.irfft(np.fft.rfft(audio, length) * np.fft.rfft(response, length), length)[:len(audio)]
+
+
+def with_clicks(audio, speech):
+    out = audio.copy()
+    for symbol, start, end, _ in [span for span in signal.spans(speech) if span[0] in signal.VOWELS and span[2] - span[1] >= 0.07][::4]:
+        out[int((start + end) / 2 * signal.RATE)] += 0.1 * np.abs(audio).max()
+    return out
+
+
+def room_controls(rows):
+    speeches = [pipeline.synthesize(row, Settings(tail=0.0)) for row in rows]
+    change = lambda make: [signal.room(speech._replace(audio=make(speech.audio.astype(np.float64), speech))) for speech in speeches]
+    dry, small, large = change(lambda audio, _: audio), change(lambda audio, _: in_room(audio, 0.3, 17)), change(lambda audio, _: in_room(audio, 0.6, 10))
+    found = [{"control": f"a made room {label}", "metric": name, **signs([row[name] for row in before], [row[name] for row in after], -1)}
+             for name in ("decay", "srmr") for label, before, after in (("of 0.3 s, 17 dB", dry, small), ("of 0.6 s, 10 dB, against the small one", small, large))]
+    louder = change(lambda audio, _: audio * 0.25)
+    found.append({"control": "the room values do not change with the level", "metric": "decay, srmr", "passed": all(abs(a[name] - b[name]) < 1e-3 * abs(a[name]) for a, b in zip(dry, louder) for name in ("decay", "srmr") if a[name])})
+    return [*found, {"control": "one made click in each fourth long vowel", "metric": "clicks", **signs([row["clicks"] for row in dry], [row["clicks"] for row in change(with_clicks)], 1)}]
+
+
+def resonance_controls():
+    import synth
+
+    value = lambda audio: signal.resonance(audio)["resonance"]
+    plain, rows = made_vowel(3.0), []
+    steps = [value(made_vowel(3.0, band=level)) for level in (-30, -24, -18, -12)]
+    rows.append({"control": "a stronger made band gives a higher value", "values": steps, "passed": all(b > a + 1 for a, b in zip(steps, steps[1:]))})
+    harmonic = abs(value(made_vowel(3.0, 125.0)) - value(plain))
+    rows.append({"control": "a harmonic at 3,750 Hz (pitch 125 Hz) against none there (121 Hz)", "values": harmonic, "passed": harmonic <= 1.5})
+    loud = [value(plain * scale) for scale in (0.01, 1.0, 3.0)]
+    rows.append({"control": "the value does not change with the level", "values": loud, "passed": max(loud) - min(loud) < 0.01})
+    hertz = np.fft.rfftfreq(len(plain), 1 / signal.RATE)
+    low = np.fft.irfft(np.fft.rfft(plain) / (1 + (hertz / 3000) ** 16), len(plain))
+    cut, strong = synth.band(plain.astype(np.float32), 3750, 8, 6), synth.band(plain.astype(np.float32), 3750, 20, 1.5)
+    rows.append({"control": "a cut of 8 dB lowers the value", "values": value(plain) - value(cut), "passed": value(plain) - value(cut) > 2})
+    narrow, broad = out_of_band(plain, cut), out_of_band(plain, low)
+    rows.append({"control": "a low-pass at 3 kHz changes the spectrum outside the band much more than a narrow cut", "values": [narrow, broad], "passed": broad > 5 * narrow and narrow < 0.5})
+    nothing = [signal.resonance(audio)["resonance"] for audio in (np.zeros(signal.RATE), np.full(signal.RATE, 1e-9), plain[:10 * signal.HOP])]
+    rows.append({"control": "silence, near silence and a very short signal give no value", "values": nothing, "passed": nothing == [None, None, None]})
+    base, weak = (signal.fricatives(made_speech(hiss)) for hiss in (0.0, 6.0))
+    drop = [b["cv"] - a["cv"] for a, b in zip(base, weak) if a["sound"] == "ʃ"]
+    rows.append({"control": "a hiss 6 dB weaker gives a consonant-to-vowel level about 6 dB lower", "values": float(np.mean(drop)), "passed": abs(np.mean(drop) + 6) < 1})
+    speech = made_speech()
+    damaged = speech._replace(audio=synth.band(speech.audio, 3750, 20, 1.5))
+    moved = [b["cv"] - a["cv"] for a, b in zip(signal.fricatives(speech), signal.fricatives(damaged)) if a["sound"] == "ʃ"]
+    rows.append({"control": "the too strong cut lowers ʃ by more than the 1 dB margin", "values": float(np.mean(moved)), "passed": np.mean(moved) < -1})
+    rows.append({"control": "the cut leaves the sample count", "values": [len(cut), len(strong)], "passed": len(cut) == len(strong) == len(plain)})
+    return rows

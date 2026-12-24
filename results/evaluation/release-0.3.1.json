@@ -1,0 +1,1252 @@
+{
+ "version": "0.3.1",
+ "decision": "release",
+ "plan": "evaluation/releases/0.3.1.json",
+ "plan commit": "1b3b8a86751d62c90c4ff6346caf5d83ea2f3667",
+ "code commit": "1b3b8a86751d62c90c4ff6346caf5d83ea2f3667",
+ "before": {
+  "model": "release-0.3.0/hadith-tts-0.3.0.onnx",
+  "sha256": "e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896",
+  "settings": {
+   "0": {},
+   "1": {}
+  }
+ },
+ "after": {
+  "model": "release-0.3.0/hadith-tts-0.3.0.onnx",
+  "sha256": "e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896",
+  "settings": {
+   "0": {},
+   "1": {
+    "tail_dry": 10.0
+   }
+  }
+ },
+ "blind": "release-2",
+ "processing": "2bd7b32105a384c6",
+ "same as before": [
+  0
+ ],
+ "rows": [
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "WER Whisper",
+   "limit": 0.005,
+   "found": {
+    "before": 0.025076851420586865,
+    "after": 0.024816022356776896,
+    "delta": -0.00026082906380996834,
+    "low": -0.0011695960962287675,
+    "high": 0.0006541724396117958,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "WER FastConformer",
+   "limit": 0.005,
+   "found": {
+    "before": 0.028840242198416396,
+    "after": 0.027405682347461574,
+    "delta": -0.0014345598509548224,
+    "low": -0.0029750091467320695,
+    "high": 0.00011278901261645394,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "PER phones",
+   "limit": 0.004,
+   "found": {
+    "before": 0.007462467410846845,
+    "after": 0.005354573249322113,
+    "delta": -0.002107894161524732,
+    "low": -0.002369754563358679,
+    "high": -0.0018483196607197976,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "stop sounds lost or changed",
+   "limit": 0.03,
+   "found": {
+    "before": 0.1564134258819055,
+    "after": 0.1631644004944376,
+    "delta": 0.006750974612532101,
+    "low": 0.004479700524798812,
+    "high": 0.009053758493282766,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "vowel doubtful",
+   "limit": 0.004,
+   "found": {
+    "before": 0.0007432519548284832,
+    "after": 0.0009404412489666523,
+    "delta": 0.00019718929413816907,
+    "low": 8.999737321166342e-05,
+    "high": 0.0003071595056810246,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "vowel doubtful wav2vec2",
+   "limit": 0.004,
+   "found": {
+    "before": 0.002176666439140558,
+    "after": 0.002138745421037064,
+    "delta": -3.792101810349375e-05,
+    "low": -0.00016649352802665016,
+    "high": 9.09843080533085e-05,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "double doubtful",
+   "limit": 0.004,
+   "found": {
+    "before": 0.0025618177767877033,
+    "after": 0.002214563704742311,
+    "delta": -0.0003472540720453922,
+    "low": -0.0004898042904678218,
+    "high": -0.00021504620902488138,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "contrast doubtful",
+   "limit": 0.004,
+   "found": {
+    "before": 0.003214923110774271,
+    "after": 0.003251595237513141,
+    "delta": 3.667212673887001e-05,
+    "low": -0.00018412368938523977,
+    "high": 0.0002671507259833249,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "words lost FastConformer",
+   "limit": 0.003,
+   "found": {
+    "before": 0.0026269212855146717,
+    "after": 0.0027387051700046576,
+    "delta": 0.00011178388448998587,
+    "low": -0.00018424740326747612,
+    "high": 0.00041063030342974996,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "words repeated",
+   "limit": 0.001,
+   "found": {
+    "before": 3.726129482999534e-05,
+    "after": 1.863064741499767e-05,
+    "delta": -1.863064741499767e-05,
+    "low": -5.6748616457698154e-05,
+    "high": 0.0,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "WER names",
+   "limit": 0.01,
+   "found": {
+    "before": 0.03766375545851528,
+    "after": 0.033751819505094614,
+    "delta": -0.003911935953420667,
+    "low": -0.007157821465398008,
+    "high": -0.0005467943857752769,
+    "n": 947
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "first word wrong",
+   "limit": 0.02,
+   "found": {
+    "before": 0.012,
+    "after": 0.005,
+    "delta": -0.007,
+    "low": -0.015,
+    "high": 0.0,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "last word wrong",
+   "limit": 0.02,
+   "found": {
+    "before": 0.054,
+    "after": 0.051,
+    "delta": -0.0030000000000000027,
+    "low": -0.013999999999999999,
+    "high": 0.008,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "HNR dB",
+   "limit": 0.5,
+   "found": {
+    "before": 10.004419584571663,
+    "after": 10.42801867563956,
+    "delta": 0.4235990910678975,
+    "low": 0.4182346456629887,
+    "high": 0.4289572846454209,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "CPP dB",
+   "limit": 0.5,
+   "found": {
+    "before": 22.965513662315054,
+    "after": 23.63353708205104,
+    "delta": 0.6680234197359844,
+    "low": 0.6641988664005966,
+    "high": 0.6719378195108984,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "low F0 at ends",
+   "limit": 0.03,
+   "found": {
+    "before": 0.16500973054545112,
+    "after": 0.17762062921278166,
+    "delta": 0.012610898667330533,
+    "low": 0.010923134261019866,
+    "high": 0.014278452789763123,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "last consonant dB",
+   "limit": 1.0,
+   "found": {
+    "before": -16.727237007368156,
+    "after": -16.878129829686216,
+    "delta": -0.15089282231805967,
+    "low": -0.16582799828174952,
+    "high": -0.13678485346682373,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "pause floor dB",
+   "limit": 3.0,
+   "found": {
+    "before": 47.357011027781304,
+    "after": 46.18733663871666,
+    "delta": -1.169674389064646,
+    "low": -1.2050312307184399,
+    "high": -1.13398165825038,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "joint level step dB",
+   "limit": 0.3,
+   "found": {
+    "before": 0.5455415454221396,
+    "after": 0.5314139245677991,
+    "delta": -0.014127620854340495,
+    "low": -0.01931986208087066,
+    "high": -0.008929723813224604,
+    "n": 987
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "raw peak dBFS",
+   "limit": 0.3,
+   "found": {
+    "before": 1.0908055091401498,
+    "after": 1.0908055091401498,
+    "delta": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "pause share",
+   "limit": 0.02,
+   "found": {
+    "before": 0.14625728235155544,
+    "after": 0.14881552436961115,
+    "delta": 0.002558242018055712,
+    "low": 0.002400708391934097,
+    "high": 0.0027267929653157982,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "same contour",
+   "limit": 0.05,
+   "found": {
+    "before": 0.21151340296119925,
+    "after": 0.21497682061467624,
+    "delta": 0.003463417653476991,
+    "low": -3.65572847985819e-05,
+    "high": 0.0068809989913708154,
+    "n": 999
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "pause CV",
+   "limit": 0.03,
+   "found": {
+    "before": 0.20434855979491753,
+    "after": 0.2230234192390942,
+    "delta": 0.018674859444176656,
+    "low": 0.015973366849719024,
+    "high": 0.021399607282000806,
+    "n": 997
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "phrase range st",
+   "limit": 0.5,
+   "found": {
+    "before": 7.323821623457527,
+    "after": 7.408421677801723,
+    "delta": 0.08460005434419582,
+    "low": 0.055582952130285565,
+    "high": 0.11369112955303802,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "pauses per minute",
+   "limit": 1.5,
+   "found": {
+    "before": 20.82598589138831,
+    "after": 21.27599152902475,
+    "delta": 0.4500056376364405,
+    "low": 0.3865752240242436,
+    "high": 0.5187348889163128,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "timing",
+   "metric": "word starts within 40 ms",
+   "limit": 0.01,
+   "found": {
+    "before": 0.9291284232519961,
+    "after": 0.9299744445895278,
+    "delta": 0.0008460213375317549,
+    "low": 0.0002639967586718445,
+    "high": 0.0014434597231237495,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "quality",
+   "metric": "UTMOS",
+   "limit": 0.05,
+   "found": {
+    "before": 2.550221510044069,
+    "after": 2.5363028463269783,
+    "delta": -0.013918663717090496,
+    "low": -0.01572939403693464,
+    "high": -0.012132236888793335,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "quality",
+   "metric": "DNSMOS SIG",
+   "limit": 0.05,
+   "found": {
+    "before": 3.5629263757784075,
+    "after": 3.556338615611439,
+    "delta": -0.006587760166968604,
+    "low": -0.00780165970235005,
+    "high": -0.0054001586405322596,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "room",
+   "metric": "decay in speech dB/s",
+   "limit": 10.0,
+   "found": {
+    "before": 397.5344135381821,
+    "after": 451.4333327297687,
+    "delta": 53.89891919158663,
+    "low": 53.211649769305566,
+    "high": 54.56911600380703,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "room",
+   "metric": "SRMR",
+   "limit": 0.05,
+   "found": {
+    "before": 3.6966815347404363,
+    "after": 3.8477217194576596,
+    "delta": 0.15104018471722336,
+    "low": 0.148462175482715,
+    "high": 0.1535414916619653,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "room",
+   "metric": "clicks per minute",
+   "limit": 0.5,
+   "found": {
+    "before": 2.7010496303820384,
+    "after": 2.9096337184258254,
+    "delta": 0.20858408804378703,
+    "low": 0.14111538040868238,
+    "high": 0.2771360796320689,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "resonance",
+   "metric": "resonance dB",
+   "limit": 0.5,
+   "found": {
+    "before": 10.668601532904882,
+    "after": 10.829293988959314,
+    "delta": 0.1606924560544325,
+    "low": 0.15909870828134992,
+    "high": 0.16231585663294862,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "kept",
+   "metric": "sounds per s",
+   "limit": 0.8,
+   "found": {
+    "before": 13.416008420771233,
+    "after": 13.45761620683537,
+    "delta": 0.041607786064137287,
+    "low": 0.03901321015402011,
+    "high": 0.044368273550611945,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "kept",
+   "metric": "F0 median Hz",
+   "limit": 6.0,
+   "found": {
+    "before": 120.20570348653978,
+    "after": 120.03569342720976,
+    "delta": -0.17001005933001068,
+    "low": -0.18333207364223264,
+    "high": -0.15711626541804585,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "kept",
+   "metric": "LUFS",
+   "limit": 1.5,
+   "found": {
+    "before": -24.03145006429216,
+    "after": -24.088671088324286,
+    "delta": -0.05722102403212759,
+    "low": -0.05980911473497237,
+    "high": -0.05458011203779458,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "regression",
+   "voice": 1,
+   "group": "promise",
+   "metric": "decay in speech dB/s",
+   "limit": 40,
+   "found": {
+    "before": 397.5344135381821,
+    "after": 451.4333327297687,
+    "delta": 53.89891919158663,
+    "low": 53.211649769305566,
+    "high": 54.56911600380703,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "WER Whisper",
+   "limit": 0.005,
+   "found": {
+    "before": 0.0266647132078236,
+    "after": 0.02624349864478793,
+    "delta": -0.00042121456303567326,
+    "low": -0.0015309330293402275,
+    "high": 0.0006286809609868112,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "WER FastConformer",
+   "limit": 0.005,
+   "found": {
+    "before": 0.028752472346348253,
+    "after": 0.027488828657241227,
+    "delta": -0.0012636436891070267,
+    "low": -0.002753162341050011,
+    "high": 0.0002743079403856184,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "PER phones",
+   "limit": 0.004,
+   "found": {
+    "before": 0.007573916959030228,
+    "after": 0.0054261381122222545,
+    "delta": -0.002147778846807973,
+    "low": -0.002408678290412171,
+    "high": -0.0018948473408350313,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "stop sounds lost or changed",
+   "limit": 0.03,
+   "found": {
+    "before": 0.15982516153553783,
+    "after": 0.1686621056632459,
+    "delta": 0.00883694412770808,
+    "low": 0.006450952178535262,
+    "high": 0.011315851393407619,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "vowel doubtful",
+   "limit": 0.004,
+   "found": {
+    "before": 0.000782213664671019,
+    "after": 0.0010153735070248804,
+    "delta": 0.0002331598423538614,
+    "low": 0.0001252029490869033,
+    "high": 0.0003449643830405251,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "vowel doubtful wav2vec2",
+   "limit": 0.004,
+   "found": {
+    "before": 0.002482024128283041,
+    "after": 0.0023391197087758355,
+    "delta": -0.00014290441950720557,
+    "low": -0.00030332055850293416,
+    "high": 1.8624748565961995e-07,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "double doubtful",
+   "limit": 0.004,
+   "found": {
+    "before": 0.002611848174954845,
+    "after": 0.002325974245357797,
+    "delta": -0.00028587392959704763,
+    "low": -0.0004122407008648817,
+    "high": -0.00016477228835276608,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "contrast doubtful",
+   "limit": 0.004,
+   "found": {
+    "before": 0.002868359322775502,
+    "after": 0.0028440511929214724,
+    "delta": -2.4308129854029668e-05,
+    "low": -0.00024516227549958283,
+    "high": 0.00018342426175817857,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "words lost FastConformer",
+   "limit": 0.003,
+   "found": {
+    "before": 0.0027653651747124755,
+    "after": 0.0029301882645960003,
+    "delta": 0.0001648230898835248,
+    "low": -0.00020016049234787472,
+    "high": 0.0005266907343547028,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "words repeated",
+   "limit": 0.001,
+   "found": {
+    "before": 0.0,
+    "after": 0.0,
+    "delta": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "WER names",
+   "limit": 0.01,
+   "found": {
+    "before": 0.03932151117964534,
+    "after": 0.035809132185385076,
+    "delta": -0.003512378994260261,
+    "low": -0.006867919497348661,
+    "high": -0.00025824252778643456,
+    "n": 953
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "first word wrong",
+   "limit": 0.02,
+   "found": {
+    "before": 0.012,
+    "after": 0.003,
+    "delta": -0.009000000000000001,
+    "low": -0.016,
+    "high": -0.002,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "linguistic",
+   "metric": "last word wrong",
+   "limit": 0.02,
+   "found": {
+    "before": 0.043,
+    "after": 0.05,
+    "delta": 0.007000000000000006,
+    "low": -0.0010000000000000009,
+    "high": 0.015,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "HNR dB",
+   "limit": 0.5,
+   "found": {
+    "before": 9.99129026478943,
+    "after": 10.410270780379903,
+    "delta": 0.4189805155904729,
+    "low": 0.4138908532949831,
+    "high": 0.4241165230447755,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "CPP dB",
+   "limit": 0.5,
+   "found": {
+    "before": 22.965135547001964,
+    "after": 23.634674066723697,
+    "delta": 0.6695385197217334,
+    "low": 0.6656095937245294,
+    "high": 0.6733010815457637,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "low F0 at ends",
+   "limit": 0.03,
+   "found": {
+    "before": 0.16497089868193648,
+    "after": 0.17752206388231306,
+    "delta": 0.01255116520037658,
+    "low": 0.010986345984622456,
+    "high": 0.014080109037804177,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "last consonant dB",
+   "limit": 1.0,
+   "found": {
+    "before": -16.78819926317921,
+    "after": -16.947325908861217,
+    "delta": -0.15912664568200796,
+    "low": -0.17584816768996223,
+    "high": -0.14321217692334506,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "pause floor dB",
+   "limit": 3.0,
+   "found": {
+    "before": 47.38712747801834,
+    "after": 46.23567168550122,
+    "delta": -1.151455792517126,
+    "low": -1.1864340764134258,
+    "high": -1.1175354013537744,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "joint level step dB",
+   "limit": 0.3,
+   "found": {
+    "before": 0.5316479769355854,
+    "after": 0.5200910482825738,
+    "delta": -0.011556928653011611,
+    "low": -0.016931706041314686,
+    "high": -0.006465696506884746,
+    "n": 991
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "acoustic",
+   "metric": "raw peak dBFS",
+   "limit": 0.3,
+   "found": {
+    "before": 1.0826855175795274,
+    "after": 1.0826855175795274,
+    "delta": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "pause share",
+   "limit": 0.02,
+   "found": {
+    "before": 0.14545514371889862,
+    "after": 0.1479164877976022,
+    "delta": 0.0024613440787035756,
+    "low": 0.0023004973132711272,
+    "high": 0.002625048466103612,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "same contour",
+   "limit": 0.05,
+   "found": {
+    "before": 0.20508369120108763,
+    "after": 0.20755697986649227,
+    "delta": 0.002473288665404638,
+    "low": -0.0007505539730790516,
+    "high": 0.005533570458059541,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "pause CV",
+   "limit": 0.03,
+   "found": {
+    "before": 0.20525988790535182,
+    "after": 0.22441678872621365,
+    "delta": 0.019156900820861827,
+    "low": 0.016408039074328237,
+    "high": 0.021878397365903555,
+    "n": 999
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "phrase range st",
+   "limit": 0.5,
+   "found": {
+    "before": 7.318157881408837,
+    "after": 7.389694462357633,
+    "delta": 0.07153658094879578,
+    "low": 0.043550461716009514,
+    "high": 0.09982672435389746,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "prosody",
+   "metric": "pauses per minute",
+   "limit": 1.5,
+   "found": {
+    "before": 20.709614976051075,
+    "after": 21.166793114172147,
+    "delta": 0.45717813812107266,
+    "low": 0.3915517359107602,
+    "high": 0.525299366295442,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "timing",
+   "metric": "word starts within 40 ms",
+   "limit": 0.01,
+   "found": {
+    "before": 0.927258061559332,
+    "after": 0.9277543538038496,
+    "delta": 0.0004962922445176376,
+    "low": -6.925431285877414e-05,
+    "high": 0.0010643976103238445,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "quality",
+   "metric": "UTMOS",
+   "limit": 0.05,
+   "found": {
+    "before": 2.5441619547981174,
+    "after": 2.532208836575289,
+    "delta": -0.011953118222828518,
+    "low": -0.013638013805979465,
+    "high": -0.010223981595838027,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "quality",
+   "metric": "DNSMOS SIG",
+   "limit": 0.05,
+   "found": {
+    "before": 3.560327926225077,
+    "after": 3.5541323536345057,
+    "delta": -0.006195572590571352,
+    "low": -0.0074289015806546675,
+    "high": -0.0050289871035229085,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "room",
+   "metric": "decay in speech dB/s",
+   "limit": 10.0,
+   "found": {
+    "before": 397.540888209356,
+    "after": 450.861133780215,
+    "delta": 53.320245570859015,
+    "low": 52.64398326451362,
+    "high": 53.999153501460455,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "room",
+   "metric": "SRMR",
+   "limit": 0.05,
+   "found": {
+    "before": 3.687788499877024,
+    "after": 3.83874181122767,
+    "delta": 0.15095331135064605,
+    "low": 0.14838757517009252,
+    "high": 0.1536546052387593,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "room",
+   "metric": "clicks per minute",
+   "limit": 0.5,
+   "found": {
+    "before": 2.76088542631764,
+    "after": 2.9139973292388577,
+    "delta": 0.1531119029212178,
+    "low": 0.08179490422113503,
+    "high": 0.22521227950413314,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "resonance",
+   "metric": "resonance dB",
+   "limit": 0.5,
+   "found": {
+    "before": 10.66907338891969,
+    "after": 10.832089182708328,
+    "delta": 0.16301579378863806,
+    "low": 0.16128762799573804,
+    "high": 0.16472793311124315,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "kept",
+   "metric": "sounds per s",
+   "limit": 0.8,
+   "found": {
+    "before": 13.444175972703029,
+    "after": 13.484200028528273,
+    "delta": 0.04002405582524382,
+    "low": 0.037426437320398256,
+    "high": 0.042667002705578175,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "kept",
+   "metric": "F0 median Hz",
+   "limit": 6.0,
+   "found": {
+    "before": 120.2022140406025,
+    "after": 120.03495200312466,
+    "delta": -0.1672620374778404,
+    "low": -0.18018584259100906,
+    "high": -0.1539846396961316,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "kept",
+   "metric": "LUFS",
+   "limit": 1.5,
+   "found": {
+    "before": -24.02523879121489,
+    "after": -24.081521540122143,
+    "delta": -0.05628274890725393,
+    "low": -0.058831121946854734,
+    "high": -0.05375684952268393,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "group": "promise",
+   "metric": "decay in speech dB/s",
+   "limit": 40,
+   "found": {
+    "before": 397.540888209356,
+    "after": 450.861133780215,
+    "delta": 53.320245570859015,
+    "low": 52.64398326451362,
+    "high": 53.999153501460455,
+    "n": 1000
+   },
+   "result": "pass"
+  },
+  {
+   "suite": null,
+   "voice": 1,
+   "group": "deployment",
+   "metric": "parameters",
+   "limit": 5000000,
+   "value": 4539979,
+   "result": "pass"
+  },
+  {
+   "suite": null,
+   "voice": 1,
+   "group": "deployment",
+   "metric": "megabytes",
+   "limit": 25.0,
+   "value": 21.384177,
+   "result": "pass"
+  },
+  {
+   "suite": null,
+   "voice": 1,
+   "group": "deployment",
+   "metric": "times real time",
+   "limit": 30.0,
+   "value": 57.08042067124424,
+   "result": "pass"
+  },
+  {
+   "suite": null,
+   "voice": 1,
+   "group": "deployment",
+   "metric": "times real time, full path",
+   "limit": 30.0,
+   "value": 35.77126982701986,
+   "result": "pass"
+  }
+ ],
+ "reported": [
+  {
+   "suite": "regression",
+   "voice": 1,
+   "metric": "endings added at stops",
+   "found": {
+    "before": 0.8029856422934297,
+    "after": 0.940192069981934,
+    "delta": 0.13720642768850433,
+    "low": 0.1278037462180615,
+    "high": 0.146576267926732,
+    "p": 0.00024993751562109475,
+    "effect": 0.8744326392947244,
+    "n": 1000
+   }
+  },
+  {
+   "suite": "release-2",
+   "voice": 1,
+   "metric": "endings added at stops",
+   "found": {
+    "before": 0.798270619536298,
+    "after": 0.9367160775370581,
+    "delta": 0.13844545800076014,
+    "low": 0.12887125602562585,
+    "high": 0.14830894824558208,
+    "p": 0.00024993751562109475,
+    "effect": 0.8477616259110654,
+    "n": 1000
+   }
+  }
+ ]
+}

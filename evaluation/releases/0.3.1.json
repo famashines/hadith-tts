@@ -1,0 +1,29 @@
+{
+ "version": "0.3.1",
+ "before": {
+  "model": "release-0.3.0/hadith-tts-0.3.0.onnx",
+  "sha256": "e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896",
+  "settings": {
+   "0": {},
+   "1": {}
+  }
+ },
+ "after": {
+  "model": "release-0.3.0/hadith-tts-0.3.0.onnx",
+  "sha256": "e8e18bb284aaa87674911c24caf93574851adcf405c04e19240dc7ba3d186896",
+  "settings": {
+   "0": {},
+   "1": {
+    "tail_dry": 10.0
+   }
+  }
+ },
+ "blind": "release-2",
+ "better": [
+  {
+   "voice": 1,
+   "metric": "decay in speech dB/s",
+   "by": 40
+  }
+ ]
+}

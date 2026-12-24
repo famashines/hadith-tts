@@ -26,8 +26,40 @@ class Settings(unittest.TestCase):
 
     def test_the_key_changes_with_each_setting(self):
         base = qaala.Settings()
-        keys = {qaala.key([[1]], [0], setting, "m") for setting in (base, base._replace(seed=1), base._replace(voice=0), base._replace(lift=0.0))}
-        self.assertEqual(len(keys), 4)
+        changes = (base, base._replace(seed=1), base._replace(voice=0), base._replace(lift=0.0), base._replace(tail=0.0), base._replace(band_hz=3750, band_db=8, band_q=6),
+                   base._replace(band_hz=3800, band_db=8, band_q=6), base._replace(band_hz=3750, band_db=10, band_q=6), base._replace(band_hz=3750, band_db=8, band_q=8),
+                   base._replace(band_hz=3750, band_db=8, band_q=8, band_spare=10.0))
+        self.assertEqual(len({qaala.key([[1]], [0], setting, "m") for setting in changes}), len(changes))
+
+    def test_the_raw_key_does_not_change_with_the_processing(self):
+        base = qaala.Settings()
+        self.assertEqual(len({qaala.raw_key([[1]], setting, "m") for setting in (base, base._replace(tail=0.0, lift=0.0, band_hz=3750, band_db=8, band_q=6))}), 1)
+        self.assertNotEqual(qaala.raw_key([[1]], base, "m"), qaala.raw_key([[1]], base._replace(seed=1), "m"))
+
+    def test_a_change_of_the_processing_code_changes_the_key(self):
+        from unittest import mock
+
+        before = qaala.processed_key("raw", [0], qaala.Settings())
+        with mock.patch.object(qaala, "fingerprint", lambda: "other"):
+            self.assertNotEqual(qaala.processed_key("raw", [0], qaala.Settings()), before)
+
+    def test_the_fingerprint_is_the_same_in_each_process(self):
+        import os
+        import subprocess
+        import sys
+
+        found = {subprocess.run([sys.executable, "-c", "from evaluation import qaala; print(qaala.fingerprint())"], capture_output=True, text=True, check=True,
+                                env={**os.environ, "PYTHONHASHSEED": seed}).stdout for seed in ("1", "2", "3")}
+        self.assertEqual(len(found), 1)
+
+    def test_a_cut_needs_its_values(self):
+        for change in ({"band_db": 8.0}, {"band_db": 8.0, "band_hz": 3750.0}, {"band_db": 40.0, "band_hz": 3750.0, "band_q": 6.0}, {"band_spare": 10.0},
+                       {"band_hz": 3750.0, "band_db": 8.0, "band_q": 6.0, "band_spare": 1.0}):
+            with self.assertRaises(ValueError):
+                qaala.Settings(**change).check()
+        self.assertEqual(qaala.Settings().cut, (0.0, 0.0, 0.0))
+        settings = qaala.Settings(voice=1, tail=0.0, band_hz=3750.0, band_db=8.0, band_q=6.0, band_spare=10.0).check()
+        self.assertEqual(settings.released(), qaala.Settings(voice=1))
 
 
 class Sounds(unittest.TestCase):
@@ -213,6 +245,44 @@ class Report(unittest.TestCase):
                 self.assertIn(metric, score.METRICS)
             for field in report.FIELDS:
                 self.assertTrue(entry.get(field), f"{entry['id']}: {field}")
+
+
+class Resonance(unittest.TestCase):
+    def test_the_controls_pass(self):
+        for row in controls.resonance_controls():
+            self.assertTrue(row["passed"], row)
+
+    def test_places_of_sounds(self):
+        rows = {row["at"]: row for row in signal.places(["<bos>", "s", "a", "ʃ", "ʃ", "a", "<sp>", "f", "iː", "h", ",", "<eos>"])}
+        self.assertEqual(rows[1]["position"], "word start")
+        self.assertEqual((rows[3]["position"], rows[3]["double"], rows[4]["double"]), ("word middle", True, True))
+        self.assertEqual(rows[7]["position"], "word start")
+        self.assertEqual((rows[9]["position"], rows[9]["vowel"], rows[9]["long vowel"]), ("phrase end", "iː", True))
+
+
+class Deployment(unittest.TestCase):
+    def test_the_gate_uses_the_model_of_the_run_and_stops_on_another_file(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pipeline, "RUNS", Path(folder)):
+            first, second = Path(folder) / "a.onnx", Path(folder) / "b.onnx"
+            first.write_bytes(b"one"), second.write_bytes(b"two")
+
+            def run(name, path, sha):
+                (Path(folder) / name).mkdir()
+                (Path(folder) / name / "run.json").write_text(json.dumps({"model": {"file": Path(path).name, "path": str(path), "sha256": sha}}))
+
+            run("good", second, hashlib.sha256(b"two").hexdigest())
+            run("changed", first, hashlib.sha256(b"two").hexdigest())
+            run("missing", Path(folder) / "c.onnx", hashlib.sha256(b"two").hexdigest())
+            self.assertEqual(gates.artifact("good"), second)
+            for name in ("changed", "missing"):
+                with self.assertRaises(ValueError):
+                    gates.artifact(name)
 
 
 class Failures(unittest.TestCase):

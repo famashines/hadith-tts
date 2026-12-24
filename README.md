@@ -3,7 +3,7 @@
 A small text-to-speech model for Classical Arabic hadith text. It makes a wave file and the
 time of each word, so that an app can highlight each word while its audio plays.
 
-- Version 0.3.0.
+- Version 0.3.1. It uses the model file of version 0.3.0.
 - About 4.5 million parameters, one ONNX file of 21.4 MB.
 - It runs on a CPU with ONNX Runtime. It needs no GPU.
 - Two voices, 24 kHz: voice 0 (the default) learned from the recordings of a real reader, and
@@ -94,8 +94,13 @@ vowel marks are those of [hadith-api](https://github.com/fawazahmed0/hadith-api)
   (default 8; 0: off). Voice 1 has its own values for the last sound, vowels too, and this
   option scales them. `--tail <dB>` adds a short room decay after
   the speech: the gain of the decay response in dB (default 44; a larger value is quieter; 0:
-  off). `--stretch-ends <factor>` makes the last sound before each stop longer (default 1:
-  off; it makes the recognition test worse).
+  off). `--tail-dry <ms>` adds this decay only in the pauses, with a smooth change of that many ms
+  at the edges of the speech (default 10 for voice 1; 0, also under the speech, for voice 0).
+  `--stretch-ends <factor>` makes the last sound before each stop longer (default 1:
+  off; it makes the recognition test worse). `--band <Hz> <dB> <Q>` makes a band weaker after
+  the room decay (default: off; it has zero phase, so the word times stay the same).
+  `--band-spare <ms>` keeps the cut off during s, ʃ, sˤ, z, θ, ð, ðˤ, f, x, ħ, h, ɣ, ʕ and q, with
+  a smooth change of that many ms. Both are under test for the resonance of voice 1 near 3.75 kHz.
 - **Level.** `synth.py` gives both voices the same loudness, about -24 LUFS (ATSC A/85), with
   a gain of +2.6 dB for voice 0 and -9.9 dB for voice 1. A file with a peak over full scale is
   made quieter. The model file does not do this: its raw output of voice 1 can go over full scale.
@@ -172,6 +177,11 @@ set. Its error rates on the test texts and its naturalness show no clear change.
 Against version 0.2.0, voice 1 has the same error rates on the test texts, and UTMOS is 0.04
 lower (2.67 against 2.71). On 1,000 new hadith the fall of the pitch in a phrase is -2.37
 semitones against -4.17 (the speech that voice 1 learned from: -2.74).
+
+Version 0.3.1 has the same model file, so the table stays the same: its values are for audio with no
+processing. `synth.py` now adds the room decay of voice 1 only in the pauses. On 1,000 other new
+hadith the sounds of voice 1 decay faster in the speech (451 dB/s against 398), and the word error
+rates show no clear change. [MODEL_CARD.md](MODEL_CARD.md) has the values that got a little worse.
 
 How each value is measured:
 

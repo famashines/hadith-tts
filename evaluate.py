@@ -85,6 +85,8 @@ def corpus_command(args):
         keep("corpus", corpus.build(pipeline.log))
     if args.action == "refresh":
         keep("corpus-refresh", corpus.refresh(pipeline.log))
+    if args.action == "blind":
+        print(corpus.blind(pipeline.log))
     corpus_report.write()
 
 
@@ -116,8 +118,8 @@ def analyze(args):
     rows = corpus.load(args.tier)[:args.limit_texts]
     if not rows:
         sys.exit(f"FAIL: the corpus has no tier {args.tier}")
-    if args.tier == "final" and not args.open_final:
-        sys.exit("FAIL: the final set is closed. Open it one time only, for a release decision, with --open-final")
+    if (args.tier == "final" or args.tier.startswith("release-")) and not args.open_final:
+        sys.exit(f"FAIL: the suite {args.tier} is closed. `evaluate.py release` opens it one time, for a release decision")
     pipeline.measure(rows, settings_of(args), name=args.name or f"{args.tier}-voice{args.voice}")
 
 
@@ -140,6 +142,8 @@ def selftest(args):
     results, null = controls.run(rows)
     detected = controls.detection(rows)
     keep("selftest", {"controls": results, "noise": null, "detection": detected})
+    results += [{"kind": "resonance", **row} for row in controls.resonance_controls()]
+    results += [{"kind": "room", **row} for row in controls.room_controls(rows)]
     failed = [row["control"] for row in results if not row["passed"]]
     print(f"{len(results) - len(failed)} of {len(results)} controls passed" + (f"; failed: {failed}" if failed else ""))
 
@@ -178,6 +182,20 @@ def gate(args):
     sys.exit(gates.check(args.before, args.after))
 
 
+def release(args):
+    from evaluation import release as module
+
+    sys.exit(module.run(Path(args.plan)))
+
+
+def qe23(args):
+    from evaluation import qe23 as module
+
+    module.use(args.revision)
+    found = module.STAGES[args.stage]()
+    print(json.dumps(found, ensure_ascii=False, default=float)[:4000])
+
+
 def report(args):
     from evaluation import report as module
 
@@ -209,7 +227,7 @@ def main():
 
     def options(found, tier=True):
         if tier:
-            found.add_argument("--tier", default="smoke", choices=(*TIERS, "final"))
+            found.add_argument("--tier", default="smoke", help=f"{', '.join(TIERS)}, final or a blind suite release-<n>")
             found.add_argument("--limit-texts", type=int, help="the first N texts only")
         found.add_argument("--voice", type=int, default=1)
         for name, kind in Settings.__annotations__.items():
@@ -218,7 +236,7 @@ def main():
         return found
 
     add("doctor", doctor, "look for the model, the sources and the evaluators")
-    add("corpus", corpus_command, "fetch the sources, build the corpus, write its report").add_argument("action", choices=("fetch", "build", "refresh", "coverage"))
+    add("corpus", corpus_command, "fetch the sources, build the corpus, write its report").add_argument("action", choices=("fetch", "build", "refresh", "blind", "coverage"))
     add("frontend", frontend, "compare the front end with the independent reference on all the hadith")
     add("repair", repair, "measure the hadith that a front-end change gives other sounds").add_argument("commit", help="the commit before the change")
     add("references", qualify, "qualify the other systems and the reader, set the limits of the sound checks")
@@ -237,6 +255,10 @@ def main():
         found = add(name, run, text)
         found.add_argument("before")
         found.add_argument("after")
+    add("release", release, "decide if a version can be released: no loss, and the promised improvement").add_argument("plan", help="a committed JSON file in evaluation/releases")
+    command = add("qe23", qe23, "experiment QE-23: the cut near 3.75 kHz")
+    command.add_argument("stage", choices=("references", "smoke", "development", "challenge", "long", "seeds", "aac", "freeze", "regression", "report"))
+    command.add_argument("--revision", type=int, default=1, choices=(1, 2), help="the protocol revision (default 1)")
     add("report", report, "write the Markdown and HTML reports from the saved runs").add_argument("--no-audio", action="store_true")
     add("run", everything, "all stages; saved scores are used again")
     args = parser.parse_args()

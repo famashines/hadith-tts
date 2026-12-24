@@ -22,8 +22,8 @@ def write():
     for row in rows:
         tiers[row["tier"]].append(row)
     everything = {feature for row in rows for feature in row["features"]}
-    order = [tier for tier in ("smoke", "development", "challenge", "regression", "final", "long", "quarantine") if tier in tiers]
-    checked = [row for row in rows if row["tier"] in ("final", "regression", "development", "smoke", "long", "quarantine") and row["other edition"]]
+    order = [tier for tier in ("smoke", "development", "challenge", "regression", "final", "long", *sorted(tier for tier in tiers if tier.startswith("release-")), "quarantine") if tier in tiers]
+    checked = [row for row in rows if row["tier"] != "challenge" and row["other edition"]]
     words, same, unknown, differ = (sum(value(row["other edition"]) for row in checked) for value in (
         lambda o: o["words"], lambda o: o["same"], lambda o: o["unknown"], lambda o: len(o["conflicts"])))
     reasons = collections.Counter(row.get("reason") for row in tiers["quarantine"])
@@ -43,7 +43,7 @@ def write():
         f"- Hadith that share 6 words in a row with the training texts (a run that is in {corpus.RARE} hadith or fewer): {made['leaked']:,}. These groups, the groups of the {made['named']:,} hadith of the training set "
         f"and the groups of the published 204-hadith test are out: {made['blocked']:,} groups.",
         f"- Hadith that stay free: {made['free']:,}. The choice is greedy on rare sounds in a row, rules, endings and syllable forms, in turn from each book.",
-        f"- The suite `final` is closed. No audio of it exists. `evaluate.py` opens it only with `--open-final`.",
+        f"- The suite `final` was opened for version 0.3.0. The suites `release-2` and later are blind: `evaluate.py release` uses each one for one version only.",
         *table(("Suite", "Texts", "Words", "Sounds", "Features", "Share of all features"), [
             (tier, len(tiers[tier]), f"{sum(row['words'] for row in tiers[tier]):,}", f"{sum(row['sounds'] for row in tiers[tier]):,}", len(found := {f for row in tiers[tier] for f in row["features"]}), f"{len(found) / len(everything):.0%}") for tier in order]),
         "The suite `challenge` is linguistic test material of this repository (minimal pairs and words in a carrier sentence). It is not hadith.", "",

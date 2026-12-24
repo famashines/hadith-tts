@@ -23,7 +23,11 @@ HOP, RATE = 256, 24000
 PAUSES = [SYMBOL_TO_ID[symbol] for symbol in (BOS, EOS, SP, *PAUSE_SYMBOLS)]
 STOPS = [SYMBOL_TO_ID[symbol] for symbol in (EOS, *PAUSE_SYMBOLS)]
 TAIL_SECONDS, TAIL_DECAY = 0.35, 0.3
+BAND_PAD = 8192
+SPARED = [SYMBOL_TO_ID[symbol] for symbol in ("s", "ʃ", "sˤ", "z", "θ", "ð", "ðˤ", "f", "x", "ħ", "h", "ɣ", "ʕ", "q")]
+SOUNDS = [number for number in SYMBOL_TO_ID.values() if number not in PAUSES]
 LEVEL = (2.6, -9.9)
+TAIL_DRY = (0.0, 10.0)
 LIFTED = [SYMBOL_TO_ID[phone.symbol] for phone in ARABIC
           if phone.voiceless and phone.symbol not in ("s", "ʃ", "sˤ") or phone.symbol in ("b", "d")]
 LIFT_STOP, LIFT_HOLD, LIFT_FALL = 4, 6, 3
@@ -91,10 +95,14 @@ def shaped(session, tokens, stress=None, speed=1.0, quiet=0.0, lift=0.0, stretch
         "tokens": tokens, "stress": np.zeros_like(tokens) if stress is None else np.array([stress], np.int64),
         "voice": np.array([voice], np.int64), "speed": speeds(tokens[0], speed, stretch), "pitch_shift": one * 0, "pitch_range": one})
     assert audio.shape[1] == frames.sum() * HOP, "the audio length is not the sum of the durations times 256"
-    pause = np.r_[True, np.repeat(np.isin(tokens[0], PAUSES), frames[0]), True]
-    knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens[0], frames[0], lift, voice)
-    gain = np.interp(np.arange(audio.shape[1]), np.arange(len(knots)) * HOP, knots)
-    return audio[0] * gain.astype(np.float32), frames[0]
+    return gained(audio[0], tokens[0], frames[0], quiet, lift, voice), frames[0]
+
+
+def gained(audio, tokens, frames, quiet, lift, voice):
+    pause = np.r_[True, np.repeat(np.isin(tokens, PAUSES), frames), True]
+    knots = np.where(pause[:-1] & pause[1:], 10 ** (-quiet / 20), 1.0) * lifted(tokens, frames, lift, voice)
+    gain = np.interp(np.arange(len(audio)), np.arange(len(knots)) * HOP, knots)
+    return audio * gain.astype(np.float32)
 
 
 def room(audio, tail):
@@ -106,12 +114,48 @@ def room(audio, tail):
     return np.fft.irfft(np.fft.rfft(audio, length) * np.fft.rfft(response, length), length)[:len(audio)].astype(np.float32)
 
 
+def peaking(hertz, centre, cut, q):
+    w, w0 = 2 * np.pi * np.asarray(hertz) / RATE, 2 * np.pi * centre / RATE
+    a, alpha = 10 ** (-cut / 40), np.sin(w0) / (2 * q)
+    z = np.exp(-1j * w)
+    top = (1 + alpha * a) - 2 * np.cos(w0) * z + (1 - alpha * a) * z ** 2
+    bottom = (1 + alpha / a) - 2 * np.cos(w0) * z + (1 - alpha / a) * z ** 2
+    return np.abs(top / bottom)
+
+
+def band(audio, centre, cut, q):
+    if not cut:
+        return audio
+    length = len(audio) + BAND_PAD
+    response = peaking(np.fft.rfftfreq(length, 1 / RATE), centre, cut, q)
+    return np.fft.irfft(np.fft.rfft(audio, length) * response, length)[:len(audio)].astype(np.float32)
+
+
+def spared(parts, gaps, ramp, sounds=SPARED):
+    weight = np.concatenate([np.r_[np.repeat(np.where(np.isin(tokens, sounds), 0.0, 1.0), np.asarray(frames) * HOP), np.ones(gap)]
+                             for (tokens, frames), gap in zip(parts, gaps, strict=True)])
+    size = max(1, round(ramp / 2000 * RATE))
+    for _ in range(2):
+        sums = np.cumsum(np.r_[0.0, np.full(size // 2, weight[0]), weight, np.full(size - 1 - size // 2, weight[-1])])
+        weight = (sums[size:] - sums[:-size]) / size
+    return weight
+
+
 def levelled(audio, voice):
     audio = audio * 10 ** (LEVEL[voice] / 20)
     return (audio * min(1.0, 0.99 / max(np.abs(audio).max(), 1e-9))).astype(np.float32)
 
 
-def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0, voice=0):
+def finished(audio, tail, cut, voice, weight=None, pauses=None):
+    wet = room(audio, tail)
+    audio = wet if pauses is None or wet is audio else audio + pauses.astype(np.float32) * (wet - audio)
+    done = band(audio, *cut)
+    if weight is not None and done is not audio:
+        done = audio + weight.astype(np.float32) * (done - audio)
+    return levelled(done, voice)
+
+
+def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0, voice=0, cut=(0.0, 0.0, 0.0), spare=0.0, dry=0.0):
     parts = record(hadith)["parts"]
     if not parts:
         sys.exit("FAIL: the text has no sound")
@@ -126,7 +170,11 @@ def speak(session, hadith, quiet=0.0, speed=1.0, lift=0.0, stretch=1.0, tail=0.0
     pieces = []
     for audio, part in zip(audios, result["parts"]):
         pieces += [audio, np.zeros(part["silence_samples"], np.float32)]
-    joined = levelled(room(np.concatenate(pieces), tail), voice)
+    gaps = [part["silence_samples"] for part in result["parts"]]
+    timed = [(part["tokens"], frames) for part, frames in zip(parts, durations)]
+    weight = spared(timed, gaps, spare) if spare else None
+    pauses = spared(timed, gaps, dry, SOUNDS) if tail and dry else None
+    joined = finished(np.concatenate(pieces), tail, cut, voice, weight, pauses)
     assert len(joined) == result["samples"], "the joined audio does not have the length of the timeline"
     return joined, result, seconds
 
@@ -152,6 +200,15 @@ def main():
     parser.add_argument("--tail", type=float, default=44.0, metavar="DB",
                         help="add a short room decay of 300 ms: the gain of its response in dB, a larger value is quieter; "
                              "the full tail has about 17 dB less energy than the direct sound at 44 (default 44; 0: no tail)")
+    parser.add_argument("--tail-dry", type=float, metavar="MS",
+                        help="add the room decay only in the pauses, with a smooth change of this many ms at the edges of the speech "
+                             "(default: 0 for voice 0, also under the speech; 10 for voice 1)")
+    parser.add_argument("--band", type=float, nargs=3, default=(0.0, 0.0, 0.0), metavar=("HZ", "DB", "Q"),
+                        help="a peaking cut after the room tail: centre in Hz, cut in dB, quality Q (default: no cut); "
+                             "zero phase, so the word times do not move")
+    parser.add_argument("--band-spare", type=float, default=0.0, metavar="MS",
+                        help="do not cut the sounds s, ʃ, sˤ, z, θ, ð, ðˤ, f, x, ħ, h, ɣ, ʕ, q, with a smooth change of this many ms "
+                             "at their edges (default 0: cut all sounds)")
     parser.add_argument("--voice", type=int, default=0, help="the number of the voice in the model (default 0)")
     args = parser.parse_args()
     if len(args.source) > 2:
@@ -168,6 +225,14 @@ def main():
         parser.error("--stretch-ends must be from 1 to 1.5")
     if args.tail and not 30 <= args.tail <= 80:
         parser.error("--tail must be 0, or from 30 to 80")
+    if args.tail_dry is None:
+        args.tail_dry = TAIL_DRY[args.voice]
+    if args.tail_dry and not 2 <= args.tail_dry <= 50:
+        parser.error("--tail-dry must be 0, or from 2 to 50")
+    if args.band[1] and not (1000 <= args.band[0] <= 10000 and 0 < args.band[1] <= 30 and 0.5 <= args.band[2] <= 20):
+        parser.error("--band needs HZ from 1000 to 10000, DB from 0 to 30 and Q from 0.5 to 20")
+    if args.band_spare and not 2 <= args.band_spare <= 50:
+        parser.error("--band-spare must be 0, or from 2 to 50")
     import onnxruntime as ort
     import soundfile
 
@@ -178,7 +243,7 @@ def main():
     options.inter_op_num_threads = 1
     session = open_model(args.onnx, options) if args.stretch_ends != 1 else ort.InferenceSession(
         args.onnx, options, providers=["CPUExecutionProvider"])
-    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends, args.stretch_ends, args.tail, args.voice)
+    audio, result, seconds = speak(session, hadith, args.quiet_pauses, args.speed, args.lift_ends, args.stretch_ends, args.tail, args.voice, tuple(args.band), args.band_spare, args.tail_dry)
     name = f"{book}-{number}" if book else "text"
     args.out.mkdir(parents=True, exist_ok=True)
     soundfile.write(args.out / f"{name}.wav", audio, RATE, subtype="PCM_16")

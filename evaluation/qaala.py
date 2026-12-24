@@ -1,5 +1,6 @@
 import functools
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -31,6 +32,11 @@ class Settings(NamedTuple):
     stop: int = 220
     floor: float = 70.0
     seed: int = 0
+    band_hz: float = 0.0
+    band_db: float = 0.0
+    band_q: float = 0.0
+    band_spare: float = 0.0
+    tail_dry: float = 0.0
 
     def check(self):
         limits = {"semitones": (-12, 12), "speed": (0.25, 4), "pitch_range": (0, 3), "quiet": (0, 120), "lift": (0, 12), "limit": (20, 200), "stop": (0, 2000), "floor": (30, 200)}
@@ -41,10 +47,25 @@ class Settings(NamedTuple):
             raise ValueError(f"voice must be 0 or 1, it is {self.voice}")
         if self.tail and not 30 <= self.tail <= 80:
             raise ValueError(f"tail must be 0, or from 30 to 80, it is {self.tail}")
+        if self.band_db and not (1000 <= self.band_hz <= 10000 and 0 < self.band_db <= 30 and 0.5 <= self.band_q <= 20):
+            raise ValueError(f"a cut needs band_hz from 1000 to 10000, band_db from 0 to 30 and band_q from 0.5 to 20, it is {self.band_hz}, {self.band_db}, {self.band_q}")
+        if self.band_spare and not (self.band_db and 2 <= self.band_spare <= 50):
+            raise ValueError(f"band_spare needs a cut and must be from 2 to 50, it is {self.band_spare}")
+        if self.tail_dry and not (self.tail and 2 <= self.tail_dry <= 50):
+            raise ValueError(f"tail_dry needs a tail and must be from 2 to 50, it is {self.tail_dry}")
         return self
+
+    @property
+    def cut(self):
+        return (self.band_hz, self.band_db, self.band_q) if self.band_db else (0.0, 0.0, 0.0)
+
+    def released(self):
+        return self._replace(**{name: Settings._field_defaults[name] for name in PROCESSING})
 
 
 RAW = Settings(lift=0.0, tail=0.0)
+INFERENCE = ("voice", "speed", "semitones", "pitch_range", "floor", "seed")
+PROCESSING = ("quiet", "lift", "tail", "band_hz", "band_db", "band_q", "band_spare", "tail_dry")
 
 
 class Speech(NamedTuple):
@@ -122,39 +143,83 @@ def run(path, tokens, settings, seed):
 
 
 def processed(audio, tokens, frames, settings):
-    pause = np.r_[True, np.repeat(np.isin(tokens, synth.PAUSES), frames), True]
-    knots = np.where(pause[:-1] & pause[1:], 10 ** (-settings.quiet / 20), 1.0) * synth.lifted(np.array(tokens), frames, settings.lift, settings.voice)
-    return audio * np.interp(np.arange(len(audio)), np.arange(len(knots)) * synth.HOP, knots).astype(np.float32)
+    return synth.gained(audio, np.asarray(tokens), frames, settings.quiet, settings.lift, settings.voice)
+
+
+@functools.cache
+def fingerprint():
+    functions = (synth.gained, synth.lifted, synth.room, synth.peaking, synth.band, synth.spared, synth.levelled, synth.finished, processed, speak)
+    constants = [synth.HOP, synth.RATE, synth.TAIL_SECONDS, synth.TAIL_DECAY, synth.BAND_PAD, synth.LEVEL, synth.LIFTED, synth.LIFT_STOP, synth.LIFT_HOLD, synth.LIFT_FALL,
+                 synth.LIFT, synth.OWN_RISE, synth.SOUNDS, sorted(synth.OWN_LIFTS.items()), sorted(synth.PAUSES), synth.SPARED]
+    return hashlib.sha256(json.dumps([[inspect.getsource(function) for function in functions], constants]).encode()).hexdigest()[:16]
+
+
+def weights(timed, gaps, settings):
+    return (synth.spared(timed, gaps, settings.band_spare) if settings.band_spare else None,
+            synth.spared(timed, gaps, settings.tail_dry, synth.SOUNDS) if settings.tail_dry else None)
 
 
 def log_shift(settings):
     return settings.semitones * float(np.log(2)) / 12
 
 
-def key(tokens, gaps, settings, model):
-    content = json.dumps([VERSION, model, settings._replace(semitones=log_shift(settings)), synth.LEVEL[settings.voice], gaps, tokens])
+def raw_key(tokens, settings, model):
+    content = json.dumps([VERSION, model, [getattr(settings, name) for name in INFERENCE], log_shift(settings), tokens])
     return hashlib.sha256(content.encode()).hexdigest()
+
+
+def key(tokens, gaps, settings, model):
+    return processed_key(raw_key(tokens, settings, model), gaps, settings)
+
+
+def processed_key(raw, gaps, settings):
+    content = json.dumps([VERSION, raw, fingerprint(), [getattr(settings, name) for name in PROCESSING], synth.LEVEL[settings.voice], gaps])
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+def stored(path, make):
+    if not path.exists():
+        values = make()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_suffix(f".{os.getpid()}.tmp.npz")
+        np.savez(partial, **values)
+        partial.rename(path)
+    with np.load(path) as saved:
+        return {name: saved[name] for name in saved.files}
+
+
+def raw_parts(tokens, settings, model=MODEL):
+    path = HOME / "raw" / f"{raw_key(tokens, settings, digest(model))}.npz"
+
+    def make():
+        outputs = run(str(model), tokens, settings, settings.seed)
+        audio, frames, pitch, pitch_raw, voiced = (np.concatenate(values) for values in zip(*outputs))
+        return {"audio": audio, "sizes": np.array([len(found[0]) for found in outputs]), "durations": frames, "pitch": pitch, "pitch_raw": pitch_raw, "voiced": voiced}
+
+    found = stored(path, make)
+    found["hash"] = hashlib.sha256(found["audio"].tobytes()).hexdigest()
+    return found
 
 
 def speak(tokens, gaps, settings=Settings(), model=MODEL):
     settings.check()
     tokens, gaps = [list(map(int, part)) for part in tokens], list(map(int, gaps))
-    store = HOME / "audio" / f"{key(tokens, gaps, settings, digest(model))}.npz"
-    if not store.exists():
-        outputs = run(str(model), tokens, settings, settings.seed)
+    raw = raw_parts(tokens, settings, model)
+    path = HOME / "audio" / f"{processed_key(raw['hash'], gaps, settings)}.npz"
+
+    def make():
+        audios = np.split(raw["audio"], np.cumsum(raw["sizes"])[:-1])
+        frames = np.split(raw["durations"], np.cumsum([len(part) for part in tokens])[:-1])
         pieces, raws = [], []
-        for part, gap, (audio, frames, *_) in zip(tokens, gaps, outputs, strict=True):
-            pieces += [processed(audio, part, frames, settings), np.zeros(gap, np.float32)]
+        for part, gap, audio, sizes in zip(tokens, gaps, audios, frames, strict=True):
+            pieces += [processed(audio, part, sizes, settings), np.zeros(gap, np.float32)]
             raws += [audio, np.zeros(gap, np.float32)]
-        joined = synth.levelled(synth.room(np.concatenate(pieces), settings.tail), settings.voice)
-        columns = [np.concatenate(values) for values in zip(*(found[1:] for found in outputs))]
-        store.parent.mkdir(parents=True, exist_ok=True)
-        partial = store.with_suffix(f".{hashlib.sha256(str(id(outputs)).encode()).hexdigest()[:8]}.tmp.npz")
-        np.savez(partial, audio=joined, raw=np.concatenate(raws), tokens=np.concatenate(tokens), durations=columns[0],
-                 parts=np.repeat(np.arange(len(tokens)), [len(part) for part in tokens]), pitch=columns[1], pitch_raw=columns[2], voiced=columns[3], gaps=np.array(gaps))
-        partial.rename(store)
-    with np.load(store) as saved:
-        return Speech(**{name: saved[name] for name in Speech._fields})
+        return {"audio": synth.finished(np.concatenate(pieces), settings.tail, settings.cut, settings.voice, *weights(list(zip(tokens, frames)), gaps, settings)), "raw": np.concatenate(raws), "tokens": np.concatenate(tokens),
+                "durations": raw["durations"], "parts": np.repeat(np.arange(len(tokens)), [len(part) for part in tokens]), "pitch": raw["pitch"], "pitch_raw": raw["pitch_raw"],
+                "voiced": raw["voiced"], "gaps": np.array(gaps)}
+
+    found = stored(path, make)
+    return Speech(**{name: found[name] for name in Speech._fields})
 
 
 def parts_of(text, settings=Settings(), row=(None, None)):
